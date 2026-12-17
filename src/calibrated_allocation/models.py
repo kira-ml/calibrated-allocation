@@ -67,21 +67,17 @@ class TrainResult:
     scale_net: ScaleNet | None = None
 
 
-def train_mse(
-    X_train: np.ndarray,
-    y_train: np.ndarray,
-    cfg: ModelConfig,
+def _fit_mse_epochs(
+    x: torch.Tensor, y: torch.Tensor, cfg: ModelConfig, epochs: int
 ) -> tuple[ForecastNet, list[float]]:
     torch.manual_seed(cfg.seed)
     model = ForecastNet(cfg.feature_dim, cfg.hidden, cfg.hidden2, cfg.dropout)
     opt = torch.optim.AdamW(
         model.parameters(), lr=cfg.mse_lr, weight_decay=cfg.weight_decay
     )
-    x = torch.tensor(X_train, dtype=torch.float32)
-    y = torch.tensor(y_train, dtype=torch.float32)
     hist: list[float] = []
     model.train()
-    for _ in range(cfg.mse_epochs):
+    for _ in range(epochs):
         opt.zero_grad()
         pred = model(x)
         loss = F.mse_loss(pred, y)
@@ -89,8 +85,76 @@ def train_mse(
         torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
         opt.step()
         hist.append(float(loss.detach()))
-    model.eval()
     return model, hist
+
+
+@torch.no_grad()
+def _mse_eval(model: ForecastNet, x: torch.Tensor, y: torch.Tensor) -> float:
+    model.eval()
+    return float(F.mse_loss(model(x), y))
+
+
+def train_mse(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    cfg: ModelConfig,
+) -> tuple[ForecastNet, list[float], dict]:
+    """Train the MSE forecaster with training-tail early stopping, then refit.
+
+    The last `mse_val_months` months of the training window are used only to select
+    the epoch count. The selected epoch count is then used to refit on all training
+    months. Calibration and test data are never touched.
+    """
+    import copy as _copy
+
+    x_all = torch.tensor(X_train, dtype=torch.float32)
+    y_all = torch.tensor(y_train, dtype=torch.float32)
+    T = len(X_train)
+    val_months = cfg.mse_val_months
+    info = {
+        "used_early_stopping": False,
+        "best_epoch": cfg.mse_epochs,
+        "best_val_mse": None,
+    }
+    if 0 < val_months < T - 24:
+        x_fit, y_fit = x_all[: T - val_months], y_all[: T - val_months]
+        x_val, y_val = x_all[T - val_months :], y_all[T - val_months :]
+        torch.manual_seed(cfg.seed)
+        model = ForecastNet(cfg.feature_dim, cfg.hidden, cfg.hidden2, cfg.dropout)
+        opt = torch.optim.AdamW(
+            model.parameters(), lr=cfg.mse_lr, weight_decay=cfg.weight_decay
+        )
+        best_val = float("inf")
+        best_epoch = 1
+        stale = 0
+        for epoch in range(1, cfg.mse_epochs + 1):
+            model.train()
+            opt.zero_grad()
+            loss = F.mse_loss(model(x_fit), y_fit)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
+            opt.step()
+            val_loss = _mse_eval(model, x_val, y_val)
+            if val_loss < best_val - 1e-6:
+                best_val = val_loss
+                best_epoch = epoch
+                stale = 0
+            else:
+                stale += 1
+                if stale >= cfg.mse_patience:
+                    break
+        info = {
+            "used_early_stopping": True,
+            "best_epoch": int(best_epoch),
+            "best_val_mse": float(best_val),
+            "fit_months": int(T - val_months),
+            "val_months": int(val_months),
+        }
+        model, hist = _fit_mse_epochs(x_all, y_all, cfg, best_epoch)
+    else:
+        model, hist = _fit_mse_epochs(x_all, y_all, cfg, cfg.mse_epochs)
+    model.eval()
+    return model, hist, info
 
 
 def _state_aug(
@@ -101,6 +165,7 @@ def _state_aug(
 ) -> torch.Tensor:
     disp = mu.std(dim=1, keepdim=True).clamp_min(1e-6)
     disp_z = (torch.log(disp) - disp_mean) / max(disp_std, 1e-6)
+    disp_z = torch.clamp(disp_z, -3.0, 3.0)
     return torch.cat([state_z, disp_z], dim=1)
 
 

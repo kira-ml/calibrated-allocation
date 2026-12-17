@@ -98,6 +98,36 @@ def git_commit() -> str:
         return "unknown"
 
 
+def forecast_quality(mu: np.ndarray, target: np.ndarray, splits: dict) -> dict:
+    """Pooled cross-sectional R2 and mean rank IC by split."""
+    from scipy.stats import spearmanr
+
+    out = {}
+    for name, idx in splits.items():
+        p = mu[idx].ravel()
+        y = target[idx].ravel()
+        sse = float(np.mean((y - p) ** 2))
+        sst = float(np.mean(y**2))
+        r2 = 1.0 - sse / sst if sst > 0 else float("nan")
+        ics = []
+        for i in idx:
+            ic = spearmanr(mu[i], target[i]).statistic
+            if np.isfinite(ic):
+                ics.append(float(ic))
+        ics = np.asarray(ics)
+        out[name] = {
+            "r2_zero_benchmark": float(r2),
+            "mse": sse,
+            "mean_rank_ic": float(ics.mean()) if len(ics) else float("nan"),
+            "rank_ic_ir_ann": float(
+                ics.mean() / (ics.std(ddof=1) + 1e-12) * np.sqrt(12.0)
+            )
+            if len(ics) > 1
+            else float("nan"),
+        }
+    return out
+
+
 def prepare_projections(data: dict, n_factors: int) -> dict:
     cov = data["cov_lw"]
     T, N, _ = cov.shape
@@ -135,10 +165,11 @@ def train_models(
     if verbose:
         print("Training MSE forecaster...", flush=True)
     t0 = time.time()
-    mse_model, mse_hist = train_mse(X_tr, y_tr, mcfg)
+    mse_model, mse_hist, mse_info = train_mse(X_tr, y_tr, mcfg)
     mu_mse = predict_mu(mse_model, data["X"])
     print(
-        f"  MSE done in {time.time() - t0:.1f}s, final loss {mse_hist[-1]:.4f}",
+        f"  MSE done in {time.time() - t0:.1f}s, final loss {mse_hist[-1]:.4f}, "
+        f"early-stop info {mse_info}",
         flush=True,
     )
 
@@ -200,6 +231,7 @@ def train_models(
     return {
         "mse_model": mse_model,
         "mse_hist": mse_hist,
+        "mse_info": mse_info,
         "det_model": det_model,
         "det_hist": det_hist,
         "ad_model": ad_model,
@@ -909,12 +941,20 @@ def run_experiment(verbose: bool = True) -> dict:
         "training": {
             "mse_final": models["mse_hist"][-1],
             "mse_first": models["mse_hist"][0],
+            "mse_early_stopping": models["mse_info"],
             "dfl_det_final": models["det_hist"][-1],
             "dfl_det_first": models["det_hist"][0],
             "dfl_ad_final": models["ad_hist"][-1],
             "dfl_ad_first": models["ad_hist"][0],
             "disp_mean": models["disp_mean"],
             "disp_std": models["disp_std"],
+        },
+        "forecast_quality": {
+            "mse": forecast_quality(models["mu_mse"], data["target"], splits),
+            "dfl_deterministic": forecast_quality(
+                models["mu_det"], data["target"], splits
+            ),
+            "dfl_adaptive": forecast_quality(models["mu_ad"], data["target"], splits),
         },
         "conformal": {k: v for k, v in conf.items() if not isinstance(v, np.ndarray)},
         "performance": backtest["perf"],

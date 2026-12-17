@@ -1,0 +1,33 @@
+# AI-Assisted Research Decision Record
+
+**System:** OpenCode agent, model DeepSeek V4.1 Flash 1214, session 2026-12-17.
+**Role:** Drafting agent only. Independent verification and red-team review are recorded
+separately; this file records where the AI materially shaped the design.
+
+| Decision | Options considered | Chosen | Reason | Human control / reversal |
+|---|---|---|---|---|
+| Universe and data source | CRSP/WRDS (unavailable), Yahoo Finance survivors, ETF universe | 50 US large caps, Yahoo Finance cached, survivors | Feasible, cheap, 262 monthly cross-sections; survivorship bias is disclosed and treated as a common shock | User can supply CRSP/WRDS to remove bias |
+| Splits | Walk-forward annual refits vs fixed train/calibration/test | Fixed 2005–2015 / 2016–2018 / 2019–2026 | Clean separation for conformal calibration; avoids test reuse and repeated refit cost; limits adaptivity | Walk-forward is a listed extension |
+| Ambiguity geometry | Full 50-d ellipsoid vs top-5 factor projection vs no robust set | Top-5 factor projection for headline adaptive model; full ellipsoid as diagnostic baseline | Full conformal ellipsoid is expected to be pathologically conservative; partial ambiguity is tractable and correctly labeled | If user prioritizes full-parameter coverage, use full baseline at the cost of conservatism |
+| Radius calibration | Fixed radius, CQR absolute residual, ratio CQR | Conformalized ratio `r_t = q_hat r_raw(z_t)` with pinball-trained head | Finite-sample marginal coverage with state dependence; avoids post-hoc tuning on test | Coverage test can reject; full-parameter coverage is reported separately |
+| Optimizer | cvxpylayers with Clarabel/SCS vs hand-coded KKT/QP | CVXPYlayers implicit differentiation | Handles active constraints and L1 auxiliary variables; tests verify against CVXPY | Custom KKT solver could reduce SCS fallback risk |
+| Training loss | Realized net utility vs SPO+ | Realized net utility through layer | Directly aligned with economic outcome; SPO+ requires an extra layer solve per step; realized loss is simpler and transparent | SPO+ is a listed extension |
+| Turnover matching | Natural turnover + cost vs common cap | Common 0.30 L1 cap plus 10 bps cost for all strategies | Makes net comparison honest and avoids the classic high-turnover artifact | Sensitivity to cap is a listed check |
+| Primary metric | Sharpe vs Sortino vs utility | Annualized net Sharpe, with counter-metrics | Standard, comparable, paired bootstrap | Decision rule requires counter-metrics not to violate |
+| Multiple comparisons | Single primary vs all pairwise | Primary `dfl_adaptive_calibrated` vs `mvo_plugin`; others exploratory | Preserves interpretability; no p-hacking claim for secondary comparisons | Holm correction can be added for exploratory family |
+
+**Discarded candidate choices:** synthetic-only evaluation (rejected as insufficient for
+real-world claim), training a separate neural network for every baseline (rejected as
+unfair/expensive), fixed conformal radius only (rejected as not adaptive), tuning epochs or
+turnover cap on the test set (rejected as leakage). A controlled synthetic optimizer's-curse
+diagnostic was added after the main run only as an assumption-calibrated supplement, not
+as a substitute for out-of-sample evidence.
+
+**Amendment A1 (before test inspection):** The first full run was terminated during DFL
+training after the training log showed the MSE network overfitting (in-sample loss 41.3 vs
+target variance 51.8) while a ridge benchmark had only ≈0.4% out-of-sample R². The
+pre-registration was amended to select the MSE epoch count by early stopping on the last
+24 months of the training window (2014–2015) and refit on all training months. Training-tail
+validation selected epoch 1 and near-zero forecasts (pred_std ≈0.04 vs target_std ≈6.9),
+which is the MSE-optimal response to a very low signal-to-noise cross-section. No test
+metric from the terminated run was read or used. See `reports/research_contract.md`.

@@ -147,6 +147,8 @@ class ModelConfig:
     seed: int = 20261217
     mse_epochs: int = 400
     mse_lr: float = 2e-3
+    mse_val_months: int = 24
+    mse_patience: int = 60
     dfl_epochs: int = 25
     dfl_lr: float = 5e-4
     dfl_weight_decay: float = 1e-4

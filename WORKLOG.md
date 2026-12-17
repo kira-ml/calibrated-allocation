@@ -21,5 +21,15 @@ decomposition are reported with claim labels; independent verifier and red-team 
   layer, DFL training, conformal calibration, and metrics.
 - No test-set result inspected yet.
 
-**Next action:** Finish experiment orchestration, run tests, execute pre-registered
-experiment once, inspect results, write research brief, verify independently, push.
+**GitHub:** Private repository created and pushed at
+https://github.com/kira-ml/calibrated-allocation (branch `main`). Commits so far:
+- `d189629` Initial scaffold: data panel, convex portfolio layer, DFL training modules.
+- `ea458fe` Add experiment orchestration, tests, and panel cache update (contains dry-run
+  artifacts that are overwritten by the pre-registered run).
+
+**Pre-registration:** Research contract and hypotheses frozen in
+`reports/research_contract.md`; source provenance in `reports/source_log.md`; AI decision
+record in `reports/ai_decision_record.md`; decisions in `DECISIONS.md`.
+
+**Next action:** Complete single pre-registered run, inspect results, write research brief,
+run controlled curse diagnostic, independent verification and red-team, push final commit.
