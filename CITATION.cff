@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite the repository."
+title: "Calibrated Allocation: Decision-Focused Learning with Differentiable Optimization"
+type: software
+authors:
+  - name: "Calibrated Allocation contributors"
+repository-code: "https://github.com/kira-ml/calibrated-allocation"
+url: "https://github.com/kira-ml/calibrated-allocation"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-17"
+keywords:
+  - decision-focused learning
+  - differentiable optimization
+  - portfolio optimization
+  - conformal prediction
+  - distributionally robust optimization
+  - reproducible research
+abstract: >-
+  A CPU-reproducible research pipeline for evaluating decision-focused portfolio
+  allocation through a differentiable convex optimization layer with conformal
+  ambiguity sets, including a pre-registered 94-month out-of-sample test and a
+  negative-result-first report.

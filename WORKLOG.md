@@ -1,5 +1,29 @@
 # Worklog
 
+## 2026-12-17 — Session 2: README + reproducibility hardening
+
+**Goal:** make the project accessible, visually clear, and runnable by external
+researchers from a clean environment.
+
+**Changes:**
+- Rewrote `README.md` around the research question, value, architecture, headline results,
+  method, reproducibility, artifacts, limitations, verification, and citation.
+- Added `assets/architecture.svg` (end-to-end diagram), `assets/headline_results.png`
+  (four-panel results summary generated from committed artifacts), and
+  `scripts/make_readme_assets.py`.
+- Added `LICENSE` (MIT) and `CITATION.cff`.
+- Added `threadpoolctl` pin to `requirements.txt`/`pyproject.toml`; completed project
+  dependencies (`yfinance`, dev pytest extra).
+- Verified clean virtual-environment install from documented commands: 25 tests pass,
+  imports work, `make_tables.py`, `make_readme_assets.py`, and `robustness.py` exit 0.
+- Removed local run logs with machine-specific paths from tracked artifacts.
+- Clean-copy end-to-end experiment in the fresh venv: exit 0; all 15 strategy Sharpes,
+  conformal coverage values, and every numeric array in `weights.npz` matched the committed
+  artifacts with **0.0 maximum difference** (deterministic report:
+  `reports/reproducibility_check.md`).
+
+**Next action:** commit, push, and make the GitHub repository publicly accessible.
+
 ## 2026-12-17 — Session 1 (final)
 
 **Goal:** Build and evaluate Project 1: decision-focused learning through a differentiable

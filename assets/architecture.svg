@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1020" viewBox="0 0 1200 1020" role="img" aria-labelledby="title desc">
+  <title id="title">Calibrated Allocation end-to-end architecture</title>
+  <desc id="desc">Point-in-time features and covariance feed a forecast network and a radius head; both feed a differentiable convex portfolio layer trained with decision-focused learning and conformal calibration, then evaluated against baselines.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#5b6b7c"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f2a43" flood-opacity="0.10"/>
+    </filter>
+    <style>
+      .sans { font-family: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+      .h1 { font-size: 30px; font-weight: 800; fill: #0f2a43; letter-spacing: -0.3px; }
+      .sub { font-size: 14px; fill: #5b6b7c; }
+      .band-title { font-size: 17px; font-weight: 750; fill: #0f2a43; }
+      .card-title { font-size: 15.5px; font-weight: 750; fill: #0f2a43; }
+      .body { font-size: 12.5px; fill: #334e68; }
+      .small { font-size: 11px; fill: #5b6b7c; }
+      .white { fill: #ffffff; }
+      .light { fill: #e8f1f8; }
+      .mono { font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace; }
+      .pill { font-size: 11px; font-weight: 700; fill: #0f2a43; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="1020" fill="#f7fafc"/>
+  <text x="40" y="50" class="sans h1">Calibrated Allocation — end-to-end research architecture</text>
+  <text x="40" y="78" class="sans sub">Decision-focused learning through a differentiable convex portfolio layer with conformal ambiguity sets</text>
+  <rect x="865" y="26" width="295" height="34" rx="17" fill="#e6f4ee" stroke="#b7dfcd"/>
+  <text x="1012" y="48" text-anchor="middle" class="sans pill" fill="#0b6b4b">CPU-only · 25 tests · fully reproducible</text>
+
+  <!-- Band 1 -->
+  <rect x="40" y="108" width="1120" height="170" rx="20" fill="#ffffff" stroke="#d9e2ec" filter="url(#shadow)"/>
+  <rect x="40" y="108" width="8" height="170" rx="4" fill="#1b9e77"/>
+  <text x="66" y="140" class="sans band-title">1 · Point-in-time panel (month-end t)</text>
+  <text x="410" y="140" class="sans small">All features and covariance use only observations dated ≤ t; the next-month return is the label.</text>
+
+  <rect x="60" y="158" width="330" height="102" rx="14" fill="#f4f9f7" stroke="#cfe6dc"/>
+  <text x="78" y="184" class="sans card-title">Asset features Xₜ (11)</text>
+  <text x="78" y="206" class="sans body">Momentum 1m/3m/6m/12–1 · volatility · downside vol</text>
+  <text x="78" y="225" class="sans body">beta · market corr · max return · skew · log dollar volume</text>
+  <text x="78" y="245" class="sans small">Cross-sectional rank-normalized monthly</text>
+
+  <rect x="410" y="158" width="330" height="102" rx="14" fill="#f4f7fb" stroke="#d3dfeb"/>
+  <text x="428" y="184" class="sans card-title">Market state zₜ (7)</text>
+  <text x="428" y="206" class="sans body">1m/12m market return · 21d vol · dispersion</text>
+  <text x="428" y="225" class="sans body">63d avg correlation · effective breadth</text>
+  <text x="428" y="245" class="sans body">average 12m volatility</text>
+
+  <rect x="760" y="158" width="380" height="102" rx="14" fill="#f6f4fb" stroke="#ddd6ef"/>
+  <text x="778" y="184" class="sans card-title">Trailing 252-d returns → Ledoit–Wolf Σₜ</text>
+  <text x="778" y="206" class="sans body">Full risk factor R = Σₜ¹ᐟ² in the quadratic risk term</text>
+  <text x="778" y="225" class="sans body">Ambiguity shape B: top-5 factor of Σₜ¹ᐟ² (k × N)</text>
+  <text x="778" y="245" class="sans small">Monthly percent² units · 50 assets</text>
+
+  <!-- arrow band1 -> band2 -->
+  <line x1="600" y1="278" x2="600" y2="304" stroke="#5b6b7c" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Band 2 -->
+  <rect x="40" y="305" width="1120" height="182" rx="20" fill="#ffffff" stroke="#d9e2ec" filter="url(#shadow)"/>
+  <rect x="40" y="305" width="8" height="182" rx="4" fill="#1f78b4"/>
+  <text x="66" y="337" class="sans band-title">2 · Forecast and uncertainty heads</text>
+  <text x="452" y="337" class="sans small">Shared architecture across plug-in and DFL variants; only the training objective changes.</text>
+
+  <rect x="60" y="355" width="510" height="116" rx="14" fill="#f2f7fc" stroke="#c9def1"/>
+  <text x="78" y="381" class="sans card-title">ForecastNet → μ̂ₜ</text>
+  <text x="78" y="403" class="sans body">Shared MLP 11 → 64 → 32 → 1 · GELU · dropout 0.10</text>
+  <text x="78" y="422" class="sans body">Output cross-sectionally demeaned (relative expected return, %)</text>
+  <text x="78" y="442" class="sans body">Plug-in: trained on MSE · DFL: fine-tuned through the layer</text>
+  <text x="78" y="460" class="sans small">Training-tail early stopping selects epochs; no test-set tuning</text>
+
+  <rect x="590" y="355" width="550" height="116" rx="14" fill="#fdf3f8" stroke="#f2c6dc"/>
+  <text x="608" y="381" class="sans card-title">ScaleNet → r_raw(zₜ)</text>
+  <text x="608" y="403" class="sans body">State-dependent radius: softplus head over zₜ and forecast dispersion</text>
+  <text x="608" y="422" class="sans body">Pinball loss on projected Mahalanobis residuals (point forecast detached)</text>
+  <text x="608" y="442" class="sans body">Split conformal calibration (2016–2018): rₜ = q̂ · r_raw(zₜ)</text>
+  <text x="608" y="460" class="sans small">Coverage reported for the factor-projected realized-return residual only</text>
+
+  <!-- arrow band2 -> band3 -->
+  <line x1="600" y1="487" x2="600" y2="518" stroke="#5b6b7c" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Band 3 -->
+  <rect x="40" y="519" width="1120" height="236" rx="20" fill="#ffffff" stroke="#d9e2ec" filter="url(#shadow)"/>
+  <rect x="40" y="519" width="8" height="236" rx="4" fill="#d95f02"/>
+  <text x="66" y="551" class="sans band-title">3 · Differentiable convex portfolio layer (CVXPYlayers)</text>
+  <text x="735" y="551" class="sans small">Implicit KKT differentiation — solver iterations are not unrolled.</text>
+
+  <rect x="60" y="570" width="700" height="166" rx="16" fill="#0f2a43"/>
+  <text x="82" y="602" class="sans" font-size="14" font-weight="700" fill="#9fd8c0">CONSTRAINED, COST-AWARE ALLOCATION</text>
+  <text x="82" y="636" class="mono white" font-size="16.5">max_w   μ̂ₜ′w − (γ/2)·w′Σₜw − κ‖w−w_pre‖₁ − rₜ‖B w‖₂</text>
+  <text x="82" y="668" class="mono light" font-size="15.5">s.t.   1′w = 1,   0 ≤ wᵢ ≤ 0.10,   ‖w−w_pre‖₁ ≤ 0.30</text>
+  <line x1="82" y1="686" x2="738" y2="686" stroke="#2d4a66" stroke-width="1"/>
+  <text x="82" y="708" class="sans" font-size="12" fill="#c9d8e6">γ = 0.05 (risk aversion 5 in decimal units) · κ = 10 bps per unit traded · L1 cost via auxiliary buy/sell variables</text>
+  <text x="82" y="726" class="sans" font-size="12" fill="#c9d8e6">w_pre = drifted pre-trade weights after the prior month's realized return</text>
+
+  <rect x="785" y="570" width="355" height="166" rx="16" fill="#f7fafc" stroke="#d9e2ec"/>
+  <text x="805" y="598" class="sans card-title">Gradient pathways</text>
+  <text x="805" y="624" class="sans body">• μ̂ₜ through the layer's implicit Jacobian</text>
+  <text x="805" y="646" class="sans body">• r_raw via the SOCP dual / envelope</text>
+  <text x="805" y="668" class="sans body">• deterministic DFL uses a QP-only layer</text>
+  <text x="805" y="690" class="sans body">• robust DFL uses the compact factor SOC</text>
+  <text x="805" y="716" class="sans small">Forward: CVXPY-equal | gradient: finite-difference check</text>
+
+  <!-- arrow band3 -> band4 -->
+  <line x1="600" y1="755" x2="600" y2="783" stroke="#5b6b7c" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Band 4 -->
+  <rect x="40" y="784" width="1120" height="186" rx="20" fill="#ffffff" stroke="#d9e2ec" filter="url(#shadow)"/>
+  <rect x="40" y="784" width="8" height="186" rx="4" fill="#e7298a"/>
+  <text x="66" y="816" class="sans band-title">4 · Training objective and out-of-sample evaluation</text>
+
+  <rect x="60" y="834" width="520" height="118" rx="14" fill="#fdf3f8" stroke="#f2c6dc"/>
+  <text x="78" y="859" class="sans card-title">Decision-focused training loss</text>
+  <text x="78" y="882" class="mono" font-size="12.5" fill="#334e68">L = −U_net(w; r, Σ, w_pre) + λ · pinball(err − r_raw)</text>
+  <text x="78" y="905" class="sans body">24-month chunked BPTT · w_pre detached · tail early stopping</text>
+  <text x="78" y="924" class="sans body">14 strategies: DFL, plug-in MVO, 1/N, shrinkage, hierarchical &amp; robust baselines</text>
+  <text x="78" y="942" class="sans small">Adaptive pinball branch is detached from ForecastNet; scale head only</text>
+
+  <rect x="610" y="834" width="530" height="118" rx="14" fill="#f4f9f7" stroke="#cfe6dc"/>
+  <text x="628" y="859" class="sans card-title">Evaluation to decision</text>
+  <text x="628" y="882" class="sans body">94 test months (2019-01 → 2026-10) · common 0.30 L1 cap · 10 bps cost</text>
+  <text x="628" y="902" class="sans body">Net Sharpe + counter-metrics · paired moving-block bootstrap</text>
+  <text x="628" y="922" class="sans body">Conformal coverage · oracle-μ regret · optimism gap · weight stability</text>
+  <text x="628" y="942" class="sans body">Outputs: results.json | weights.npz | figures | research_brief.md</text>
+
+  <text x="40" y="1002" class="sans small">Universe: 50 liquid US large caps, Yahoo Finance adjusted prices 2002–2026; fixed survivor panel. Research use only — absolute performance is upward-biased.</text>
+</svg>
