@@ -1,0 +1,47 @@
+{
+  "meta": {
+    "n_draws": 5,
+    "label": "post-hoc local instability diagnostic; no retraining",
+    "scales": [
+      0.1
+    ],
+    "rmse_calibration_pct": 6.242687046391685
+  },
+  "by_strategy": {
+    "black_litterman": {
+      "0.10": {
+        "sigma_pct": 0.6242687046391686,
+        "mean_noise_one_way_instability": 0.15798474360839654,
+        "median_noise_one_way_instability": 0.15488589207409076
+      }
+    },
+    "mvo_plugin": {
+      "0.10": {
+        "sigma_pct": 0.6242687046391686,
+        "mean_noise_one_way_instability": 0.16178009387734046,
+        "median_noise_one_way_instability": 0.15659596692373684
+      }
+    },
+    "mvo_robust_factor_fixed": {
+      "0.10": {
+        "sigma_pct": 0.6242687046391686,
+        "mean_noise_one_way_instability": 0.07799227894689893,
+        "median_noise_one_way_instability": 0.07118120918555235
+      }
+    },
+    "dfl_deterministic": {
+      "0.10": {
+        "sigma_pct": 0.6242687046391686,
+        "mean_noise_one_way_instability": 0.16270010708645777,
+        "median_noise_one_way_instability": 0.15625878228925166
+      }
+    },
+    "dfl_adaptive_calibrated": {
+      "0.10": {
+        "sigma_pct": 0.6242687046391686,
+        "mean_noise_one_way_instability": 0.07547538905485533,
+        "median_noise_one_way_instability": 0.07368257234949774
+      }
+    }
+  }
+}

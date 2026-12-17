@@ -40,6 +40,8 @@ def main(n_sim: int = 100) -> None:
     rng = np.random.default_rng(expcfg.seed + 4242)
     lam_grid = np.array([0.0, 0.5, 0.75, 1.0, 1.25])
     rho_grid = [0.001, 0.005, 0.01, 0.025, 0.05]
+    forecast_scale = 0.20
+    Sigma_f = (forecast_scale**2) * Sigma_ret
 
     def utility(mu_true, w):
         turn = np.abs(w - w_eq).sum()
@@ -52,7 +54,8 @@ def main(n_sim: int = 100) -> None:
             "n_sim": n_sim,
             "seed": expcfg.seed + 4242,
             "label": "assumption-calibrated synthetic diagnostic; not an estimate of real-world effect",
-            "dgp": "mu_true ~ N(0, rho*Sigma_ret); err ~ N(0,(1-rho)*Sigma_ret); mu_hat = mu_true + err; all cross-sectionally demeaned",
+            "dgp": "Sigma_f = 0.20^2 * Sigma_ret; mu_true ~ N(0, rho*Sigma_f); err ~ N(0,(1-rho)*Sigma_f); mu_hat = mu_true + err; all cross-sectionally demeaned",
+            "forecast_scale": forecast_scale,
             "Sigma_ret_source": "mean Ledoit-Wolf calibration covariance",
             "lambda_grid": lam_grid.tolist(),
             "rho_grid": rho_grid,
@@ -62,9 +65,9 @@ def main(n_sim: int = 100) -> None:
     for rho in rho_grid:
         rows = []
         for i in range(n_sim):
-            mu_true = rng.multivariate_normal(np.zeros(N), rho * Sigma_ret)
+            mu_true = rng.multivariate_normal(np.zeros(N), rho * Sigma_f)
             mu_true -= mu_true.mean()
-            err = rng.multivariate_normal(np.zeros(N), (1.0 - rho) * Sigma_ret)
+            err = rng.multivariate_normal(np.zeros(N), (1.0 - rho) * Sigma_f)
             err -= err.mean()
             mu_hat = mu_true + err
             mu_hat -= mu_hat.mean()
@@ -135,7 +138,7 @@ def main(n_sim: int = 100) -> None:
             ),
         }
         print(
-            f"rho {rho:.4f}: claimed {claimed * 100:.3f}%/mo, true {true * 100:.3f}%/mo, optimism {float((claimed - true) * 100):.3f}%/mo, best_lam {out['by_rho'][f'{rho:.4f}']['best_lambda_utility']}",
+            f"rho {rho:.4f}: claimed {claimed:.4f}%/mo, true {true:.4f}%/mo, optimism {claimed - true:.4f}%/mo, best_lam {out['by_rho'][f'{rho:.4f}']['best_lambda_utility']}",
             flush=True,
         )
 

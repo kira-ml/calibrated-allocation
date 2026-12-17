@@ -7,10 +7,16 @@ forecaster through a differentiable, cost-aware convex portfolio layer improves
 out-of-sample net portfolios relative to training the forecaster on MSE and optimizing
 separately.
 
-> **Research status:** the pre-registered test run is the only source for headline numbers
-> in `reports/research_brief.md`. See that brief for the calibrated claim, confidence,
-> counter-evidence, and reversal conditions. Absolute performance is inflated by
-> survivorship bias and must not be read as an investable return.
+> **Headline result (pre-registered test, 94 months, 2019-01 to 2026-10):** the adaptive
+> conformal DFL layer did **not** beat plug-in MVO (Sharpe 0.608 vs 0.622; ΔSharpe
+> −0.014, 95% CI [−0.221, +0.167]). Deterministic DFL had a tiny edge over plug-in
+> (0.642 vs 0.622; ΔSharpe +0.020, CI [+0.005, +0.037]) but both were dominated by 1/N
+> (0.865), Michaud (0.861), HERC (0.816), and HRP (0.763). Conformal factor coverage was
+> 96.8% but the learned radius was effectively constant and full-space coverage under the
+> factor radius was 0%. **Decision: do not adopt on this evidence.** See
+> `reports/research_brief.md` for the calibrated claim, counter-evidence, and reversal
+> conditions. Absolute performance is inflated by survivorship bias and must not be read
+> as an investable return.
 
 ## What is built
 
@@ -62,9 +68,13 @@ past daily returns ──► Ledoit–Wolf Σ_t ──► factor projection P_k 
 ```powershell
 pip install -r requirements.txt
 pip install -e .
-python scripts/download_data.py      # optional; cached raw data are committed
-python scripts/run_experiment.py     # writes artifacts/results.json, tables, figures
-python scripts/curse_synthetic.py    # assumption-calibrated optimizer's-curse diagnostic
+python scripts/download_data.py          # optional; cached raw data are committed
+python scripts/run_experiment.py         # pre-registered run (CPU; ~15-25 min), writes artifacts
+python scripts/make_tables.py            # reports/generated_tables.md
+python scripts/robustness.py             # post-hoc subperiod Sharpes
+python scripts/overfit_diagnostic.py     # exploratory 400-epoch MSE + ridge diagnostics
+python scripts/curse_synthetic.py        # assumption-calibrated optimizer's-curse DGP
+python scripts/instability_local.py      # post-hoc local noise sensitivity
 pytest
 ```
 

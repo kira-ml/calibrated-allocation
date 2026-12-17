@@ -82,7 +82,7 @@ def main() -> None:
             f"| {name} | {fmt(b['delta_sharpe'])} | [{fmt(b['delta_sharpe_ci95'][0])}, {fmt(b['delta_sharpe_ci95'][1])}] | "
             f"{pct(b['delta_sharpe_prob_gt0'], 3)} | {pct(b['delta_ann_excess_return_pct'])} | "
             f"[{pct(b['delta_ann_excess_return_ci95'][0])}, {pct(b['delta_ann_excess_return_ci95'][1])}] | "
-            f"{pct(b['delta_ann_excess_return_prob_gt0'], 3)} |"
+            f"{pct(b.get('delta_ann_excess_prob_gt0', b.get('delta_ann_excess_return_prob_gt0')), 3)} |"
         )
     lines += ["", "## Forecast quality", ""]
     lines += [

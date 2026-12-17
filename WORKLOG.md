@@ -1,44 +1,50 @@
 # Worklog
 
-## 2026-12-17 — Session 1
+## 2026-12-17 — Session 1 (final)
 
 **Goal:** Build and evaluate Project 1: decision-focused learning through a differentiable
 convex optimization layer with adaptive conformal ambiguity sets.
 
-**Mode:** Build + empirical research. Standard-to-high stakes: test-set result is
-pre-registered and irreversible for the headline claim.
+**Mode:** Build + empirical research. Done test: pre-registered run completed; tests and
+artifact consistency verified; independent red-team review recorded; brief and claim matrix
+written; final commit pushed.
 
-**Done test:** Reproducible pipeline runs end-to-end; tests pass; conformal coverage, net
-Sharpe at matched turnover, regret vs oracle-μ, weight instability, and optimizer's-curse
-decomposition are reported with claim labels; independent verifier and red-team checks run.
+**Pre-registered design (frozen in `reports/research_contract.md`):**
+- 50 liquid US large caps, Yahoo Finance adjusted prices 2002-01 to 2026-11; fixed
+  survivor universe selected by 2003–2004 dollar volume.
+- Train 2005–2015 (132 months), calibration 2016–2018 (36), test 2019-01 to 2026-10 (94),
+  two warm-up months.
+- Full-risk cost-aware SOCP layer (`gamma=0.05` percent units, 10 bps, 10% cap, 0.30 L1
+  turnover cap), factor-projected conformal ambiguity (k=5), DFL deterministic and DFL
+  adaptive, plus 1/N, MinVar LW linear/nonlinear/RMT, HRP, HERC, Black–Litterman, Michaud,
+  plug-in MVO, fixed robust full/factor.
 
-**State:**
-- Workspace was empty. Initialized repository and cached Yahoo Finance data (50 equities,
-  2002-01 to 2026-11).
-- Pre-registered splits: train 2005-2015, calibration 2016-2018, test 2019-2026.
-- Installed CPU PyTorch 2.14.1, CVXPY 1.7.5, CVXPYlayers 0.1.9, nonlinshrink 0.7.
-- Implemented data/feature/covariance panel, convex solvers, baselines, differentiable
-  layer, DFL training, conformal calibration, and metrics.
-- No test-set result inspected yet.
+**Pre-test amendments (all before any test metric was read):**
+- A1: MSE training-tail early stopping (last 24 months of train) after in-sample overfit.
+- A2: Static review found layer used factor ambiguity shape as risk; separated full risk
+  `R` and compact factor `B`; conformal exact order statistic; drifted pre-trade turnover;
+  BL perturbation fix; chunked DFL with training-tail early stopping.
+- A3: compute-budget reparameterization and caps: max 15 DFL epochs/patience 4, 20
+  Michaud resamples, 5 perturbation draws (scale 0.2×RMSE).
 
-**GitHub:** Private repository created and pushed at
-https://github.com/kira-ml/calibrated-allocation (branch `main`). Commits so far:
-- `d189629` Initial scaffold: data panel, convex portfolio layer, DFL training modules.
-- `ea458fe` Add experiment orchestration, tests, and panel cache update (contains dry-run
-  artifacts that are overwritten by the pre-registered run).
+**Final run:** commit `c73fb98` (core code), completed 2026-12-17 20:52. Artifacts written
+by that run; final report/artifact commit follows.
 
-**Pre-registration:** Research contract and hypotheses frozen in
-`reports/research_contract.md`; source provenance in `reports/source_log.md`; AI decision
-record in `reports/ai_decision_record.md`; decisions in `DECISIONS.md`.
+**Key results (observed, 94 test months, net):**
+- Primary DFL adaptive vs plug-in: ΔSharpe −0.014, 95% CI [−0.221,+0.167], P(>0)=0.453;
+  Δann excess +0.09%, CI [−2.37,+2.66].
+- DFL deterministic vs plug-in: ΔSharpe +0.020, CI [+0.005,+0.037], P=0.994; small,
+  secondary, but both below 1/N.
+- Sharpe: 1/N 0.865, Michaud 0.861, HERC 0.816, HRP 0.763, robust full 0.671, DFL-det
+  0.642, plug-in 0.622, DFL-adaptive 0.608, MinVar LW 0.555.
+- Conformal factor coverage 96.8% (above nominal); full-space coverage under factor radius
+  0%; radius nearly constant; adaptive ≡ fixed factor robust (ΔSharpe 0.000).
+- Overfit-400 MSE bonus diagnostic: predicted gain 17.29%/yr vs realized 0.09%/yr (99.5%
+  illusory); Sharpe 0.773 < 1/N. Synthetic ρ=0.005: 99.3% of claimed gain illusory.
+- Verdict: REJECT adoption of adaptive conformal DFL; inferential primary result
+  inconclusive (CI spans zero, point negative). Prefer 1/N/Michaud/HERC in this universe.
 
-**Amendments (all before reading any test metric):**
-- A1: MSE early stopping on 2014–2015 training tail after observing in-sample overfitting
-  in the training log (epoch 1 selected; near-zero forecasts).
-- A2: Independent static review found layer used factor-truncated ambiguity shape as risk
-  quadratic form. Fixed with separate full risk factor R and ambiguity shape L. Also fixed
-  conformal order statistic, drift-adjusted pre-trade turnover/cost, BL perturbation, and
-  added chunked DFL training with training-tail early stopping (chunk 24 months, patience
-  8, max 25, refit best epoch). Perturbation diagnostic set to 0.2×RMSE, 10 draws.
+**GitHub:** https://github.com/kira-ml/calibrated-allocation (private), branch `main`.
 
-**Next action:** Complete final pre-registered run (started 20:03), inspect results, write
-brief, run exploratory diagnostics, independent verifier + red-team, push final commit.
+**Next action:** none for this run. Extension requires survivor-free point-in-time data
+(CRSP/WRDS) and stronger forecast-signal universe; do not tune further on this test set.

@@ -1,0 +1,251 @@
+{
+  "meta": {
+    "n_sim": 100,
+    "seed": 20265459,
+    "label": "assumption-calibrated synthetic diagnostic; not an estimate of real-world effect",
+    "dgp": "Sigma_f = 0.20^2 * Sigma_ret; mu_true ~ N(0, rho*Sigma_f); err ~ N(0,(1-rho)*Sigma_f); mu_hat = mu_true + err; all cross-sectionally demeaned",
+    "forecast_scale": 0.2,
+    "Sigma_ret_source": "mean Ledoit-Wolf calibration covariance",
+    "lambda_grid": [
+      0.0,
+      0.5,
+      0.75,
+      1.0,
+      1.25
+    ],
+    "rho_grid": [
+      0.001,
+      0.005,
+      0.01,
+      0.025,
+      0.05
+    ]
+  },
+  "by_rho": {
+    "0.0010": {
+      "claimed_gain_pct_month": [
+        0.6820346369305423,
+        0.44162750231066833,
+        1.1670752415754726
+      ],
+      "true_gain_pct_month": [
+        0.0011521181231267119,
+        -0.010689783851892983,
+        0.014712048412453264
+      ],
+      "optimism_gap_pct_month": [
+        0.6808825188074156,
+        0.4354718554332813,
+        1.169022251643386
+      ],
+      "oracle_gain_pct_month": [
+        0.0038379831935378174,
+        -0.007022335265341887,
+        0.014684228498984693
+      ],
+      "share_claimed_gain_illusory": 0.9983107630305819,
+      "curse_share_of_oracle_gain": 0.6998115768024769,
+      "utility_oracle_mean": -0.29683500508230465,
+      "utility_plugin_mean": -0.39874919450672436,
+      "utility_regret_mean": 0.10191418942441965,
+      "utility_by_lambda": {
+        "utility_lam_0.00": -0.2988751249891501,
+        "utility_lam_0.50": -0.3789579883792071,
+        "utility_lam_0.75": -0.3917836054148964,
+        "utility_lam_1.00": -0.39874919450672436,
+        "utility_lam_1.25": -0.40512913693403235
+      },
+      "gain_by_lambda": {
+        "gain_lam_0.00": -0.0004043223597677145,
+        "gain_lam_0.50": 0.0008472995293883484,
+        "gain_lam_0.75": 0.000907068558958112,
+        "gain_lam_1.00": 0.0011521181231267119,
+        "gain_lam_1.25": 0.0013354097494030683
+      },
+      "best_lambda_utility": 0.0,
+      "best_lambda_gain": 1.25,
+      "utility_improvement_best_vs_lambda1": 0.09987406951757427,
+      "true_gain_improvement_best_vs_lambda1": 0.00018329162627635644
+    },
+    "0.0050": {
+      "claimed_gain_pct_month": [
+        0.6858772005114061,
+        0.43684557763414966,
+        1.0989934115907072
+      ],
+      "true_gain_pct_month": [
+        0.004894607799622563,
+        -0.019268202831507358,
+        0.03450118976625188
+      ],
+      "optimism_gap_pct_month": [
+        0.6809825927117834,
+        0.427999914362742,
+        1.1069392479683327
+      ],
+      "oracle_gain_pct_month": [
+        0.019140159637743827,
+        0.0009133376358305327,
+        0.03940039489707419
+      ],
+      "share_claimed_gain_illusory": 0.9928637257573615,
+      "curse_share_of_oracle_gain": 0.7442754975788947,
+      "utility_oracle_mean": -0.2885157245697452,
+      "utility_plugin_mean": -0.40118930404321035,
+      "utility_regret_mean": 0.11267357947346517,
+      "utility_by_lambda": {
+        "utility_lam_0.00": -0.2985097410076944,
+        "utility_lam_0.50": -0.3763422957819475,
+        "utility_lam_0.75": -0.39200218549465704,
+        "utility_lam_1.00": -0.40118930404321035,
+        "utility_lam_1.25": -0.40664841115147754
+      },
+      "gain_by_lambda": {
+        "gain_lam_0.00": -3.8938378312023505e-05,
+        "gain_lam_0.50": 0.0050250438547254014,
+        "gain_lam_0.75": 0.004877234130479246,
+        "gain_lam_1.00": 0.004894607799622563,
+        "gain_lam_1.25": 0.0050676037820367205
+      },
+      "best_lambda_utility": 0.0,
+      "best_lambda_gain": 1.25,
+      "utility_improvement_best_vs_lambda1": 0.10267956303551595,
+      "true_gain_improvement_best_vs_lambda1": 0.0001729959824141574
+    },
+    "0.0100": {
+      "claimed_gain_pct_month": [
+        0.6367367956561776,
+        0.40544081292418305,
+        0.934768542852532
+      ],
+      "true_gain_pct_month": [
+        0.003926766306380621,
+        -0.037882091061368375,
+        0.04097073591849956
+      ],
+      "optimism_gap_pct_month": [
+        0.6328100293497969,
+        0.4169266393453321,
+        0.9566904279620998
+      ],
+      "oracle_gain_pct_month": [
+        0.0343700603532666,
+        0.012165734963219299,
+        0.05714063881417138
+      ],
+      "share_claimed_gain_illusory": 0.9938329835291928,
+      "curse_share_of_oracle_gain": 0.885750380825054,
+      "utility_oracle_mean": -0.279510952161789,
+      "utility_plugin_mean": -0.3931201475497009,
+      "utility_regret_mean": 0.11360919538791193,
+      "utility_by_lambda": {
+        "utility_lam_0.00": -0.29755502375503,
+        "utility_lam_0.50": -0.3707627507903895,
+        "utility_lam_0.75": -0.3859302277319587,
+        "utility_lam_1.00": -0.3931201475497009,
+        "utility_lam_1.25": -0.39809171789585057
+      },
+      "gain_by_lambda": {
+        "gain_lam_0.00": 0.0009157788743524195,
+        "gain_lam_0.50": 0.0036477462053102006,
+        "gain_lam_0.75": 0.003592878400902373,
+        "gain_lam_1.00": 0.003926766306380621,
+        "gain_lam_1.25": 0.003975956789814123
+      },
+      "best_lambda_utility": 0.0,
+      "best_lambda_gain": 1.25,
+      "utility_improvement_best_vs_lambda1": 0.09556512379467091,
+      "true_gain_improvement_best_vs_lambda1": 4.9190483433501735e-05
+    },
+    "0.0250": {
+      "claimed_gain_pct_month": [
+        0.6412804916216609,
+        0.4498517084610636,
+        0.8971412900038522
+      ],
+      "true_gain_pct_month": [
+        0.009329470564099879,
+        -0.0467419654987538,
+        0.06843451473418079
+      ],
+      "optimism_gap_pct_month": [
+        0.6319510210575612,
+        0.44182070643905597,
+        0.8579340740787926
+      ],
+      "oracle_gain_pct_month": [
+        0.07084982637035116,
+        0.03594844080442239,
+        0.12220794525948274
+      ],
+      "share_claimed_gain_illusory": 0.9854518097993163,
+      "curse_share_of_oracle_gain": 0.868320487966587,
+      "utility_oracle_mean": -0.2567943098582235,
+      "utility_plugin_mean": -0.38413812583171514,
+      "utility_regret_mean": 0.12734381597349173,
+      "utility_by_lambda": {
+        "utility_lam_0.00": -0.29895853735918637,
+        "utility_lam_0.50": -0.36122962031609374,
+        "utility_lam_0.75": -0.3753717724521759,
+        "utility_lam_1.00": -0.38413812583171514,
+        "utility_lam_1.25": -0.39062218290843265
+      },
+      "gain_by_lambda": {
+        "gain_lam_0.00": -0.00048773472980401093,
+        "gain_lam_0.50": 0.007836115167216712,
+        "gain_lam_0.75": 0.008772280981214188,
+        "gain_lam_1.00": 0.009329470564099879,
+        "gain_lam_1.25": 0.009719957774457944
+      },
+      "best_lambda_utility": 0.0,
+      "best_lambda_gain": 1.25,
+      "utility_improvement_best_vs_lambda1": 0.08517958847252877,
+      "true_gain_improvement_best_vs_lambda1": 0.0003904872103580644
+    },
+    "0.0500": {
+      "claimed_gain_pct_month": [
+        0.7073460309132992,
+        0.4723577449828072,
+        1.0631748022986833
+      ],
+      "true_gain_pct_month": [
+        0.03548254784072335,
+        -0.07841207978949072,
+        0.13988502033131053
+      ],
+      "optimism_gap_pct_month": [
+        0.6718634830725755,
+        0.4376023315703128,
+        1.1053168430874596
+      ],
+      "oracle_gain_pct_month": [
+        0.11916598880209849,
+        0.0747302252066335,
+        0.16814320090839407
+      ],
+      "share_claimed_gain_illusory": 0.9498370722531523,
+      "curse_share_of_oracle_gain": 0.7022426600290291,
+      "utility_oracle_mean": -0.2220190435290317,
+      "utility_plugin_mean": -0.37267033947024664,
+      "utility_regret_mean": 0.15065129594121499,
+      "utility_by_lambda": {
+        "utility_lam_0.00": -0.2951006110414517,
+        "utility_lam_0.50": -0.352179786656835,
+        "utility_lam_0.75": -0.3660274112747256,
+        "utility_lam_1.00": -0.37267033947024664,
+        "utility_lam_1.25": -0.3764894574517312
+      },
+      "gain_by_lambda": {
+        "gain_lam_0.00": 0.0033701915879306736,
+        "gain_lam_0.50": 0.03433807081941459,
+        "gain_lam_0.75": 0.034734885769929905,
+        "gain_lam_1.00": 0.03548254784072335,
+        "gain_lam_1.25": 0.035840694196085876
+      },
+      "best_lambda_utility": 0.0,
+      "best_lambda_gain": 1.25,
+      "utility_improvement_best_vs_lambda1": 0.07756972842879495,
+      "true_gain_improvement_best_vs_lambda1": 0.00035814635536252776
+    }
+  }
+}
