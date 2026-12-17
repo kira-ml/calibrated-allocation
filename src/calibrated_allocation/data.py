@@ -275,7 +275,7 @@ def build_feature_arrays(
         "cov_lw": np.asarray(cov_lw, dtype=float),
         "cov_nl": np.asarray(cov_nl, dtype=float),
         "cov_rmt": np.asarray(cov_rmt, dtype=float),
-        "monthly_hist": monthly_hist,
+        "monthly_hist": np.asarray(monthly_hist, dtype=float),
         "universe": universe,
     }
 

@@ -121,9 +121,11 @@ WARMUP_START = "2018-11-30"  # one rebalance before test to establish w_prev
 
 @dataclass(frozen=True)
 class PortfolioConfig:
-    gamma: float = 5.0
+    # Risk aversion gamma=5 in decimal-return units equals 0.05 when returns and
+    # covariance are expressed in percent and percent-squared, respectively.
+    gamma: float = 0.05
     cost_rate: float = (
-        0.0010  # 10 bps per unit of one-way dollar turnover; returns in percent => 0.10
+        0.0010  # 10 bps per unit traded; in percent units cost_pct = 0.10
     )
     max_weight: float = 0.10
     turnover_cap: float = 0.30  # cap on sum |w_t - w_{t-1}|; one-way turnover <= 15%

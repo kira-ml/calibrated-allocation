@@ -17,14 +17,17 @@ from .config import PortfolioConfig
 
 
 def _solve(prob: cp.Problem) -> None:
-    prob.solve(
-        solver=cp.CLARABEL,
-        max_iter=300,
-        tol_gap_abs=1e-8,
-        tol_gap_rel=1e-8,
-        tol_feas=1e-8,
-        verbose=False,
-    )
+    try:
+        prob.solve(
+            solver=cp.CLARABEL,
+            max_iter=300,
+            tol_gap_abs=1e-8,
+            tol_gap_rel=1e-8,
+            tol_feas=1e-8,
+            verbose=False,
+        )
+    except cp.error.SolverError:
+        prob.solve(solver=cp.SCS, eps=1e-6, max_iters=30000, verbose=False)
     if prob.status not in ("optimal", "optimal_inaccurate"):
         raise RuntimeError(f"CVXPY solve failed with status {prob.status}")
 
@@ -76,14 +79,14 @@ def solve_min_variance(
     w_prev: np.ndarray,
     cfg: PortfolioConfig,
     include_cost: bool = True,
-    gamma: float = 1.0,
+    gamma: float | None = None,
 ) -> np.ndarray:
     return solve_mvo(
         mu=np.zeros(Sigma.shape[0]),
         Sigma=Sigma,
         w_prev=w_prev,
         cfg=cfg,
-        gamma=gamma,
+        gamma=cfg.gamma if gamma is None else gamma,
         include_cost=include_cost,
     )
 

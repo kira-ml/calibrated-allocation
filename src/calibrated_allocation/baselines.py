@@ -74,7 +74,7 @@ def hrp_weights(Sigma: np.ndarray, mode: str = "hrp") -> np.ndarray:
 def black_litterman_returns(
     mu_view: np.ndarray,
     Sigma: np.ndarray,
-    gamma: float = 5.0,
+    gamma: float | None = None,
     w_mkt: np.ndarray | None = None,
     tau: float = 0.25,
 ) -> np.ndarray:
@@ -82,7 +82,10 @@ def black_litterman_returns(
 
     Pi = gamma * Sigma @ w_mkt is the implied equilibrium excess return.
     Omega = tau * diag(Sigma) expresses view uncertainty relative to equilibrium.
+    gamma is expected in the same units as Sigma (percent units here).
     """
+    if gamma is None:
+        gamma = 0.05
     n = len(mu_view)
     if w_mkt is None:
         w_mkt = equal_weight(n)
