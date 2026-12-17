@@ -1,0 +1,219 @@
+{
+  "schema": "calibrated-allocation-manifest-v1",
+  "created_unix": 1797521993.4241393,
+  "created_iso": "2026-12-17T23:39:53",
+  "elapsed_seconds": 1332.6591913700104,
+  "git": {
+    "commit": "bed7a60f4577887a81a4c0646d37d908ac740709",
+    "branch": "main",
+    "dirty": true,
+    "dirty_paths": [
+      "M CITATION.cff",
+      " M DECISIONS.md",
+      " M README.md",
+      " M WORKLOG.md",
+      " M pyproject.toml",
+      " M src/calibrated_allocation/__init__.py",
+      " M src/calibrated_allocation/conformal.py",
+      " M src/calibrated_allocation/models.py",
+      "?? .github/",
+      "?? CHANGELOG.md",
+      "?? artifacts/v2/",
+      "?? artifacts/v2_run.log",
+      "?? scripts/run_all.py",
+      "?? src/calibrated_allocation/__main__.py",
+      "?? src/calibrated_allocation/cli.py",
+      "?? src/calibrated_allocation/diagnostics.py",
+      "?? src/calibrated_allocation/provenance.py",
+      "?? src/calibrated_allocation/reporting.py",
+      "?? src/calibrated_allocation/v2.py",
+      "?? src/calibrated_allocation/validation.py",
+      "?? tests/test_flagship_v2.py"
+    ]
+  },
+  "environment": {
+    "python": "3.10.0",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "machine": "AMD64",
+    "packages": {
+      "numpy": "1.26.4",
+      "pandas": "2.3.0",
+      "scipy": "1.15.3",
+      "scikit-learn": "1.7.2",
+      "torch": "2.14.1+cpu",
+      "cvxpy": "1.7.5",
+      "cvxpylayers": "0.1.9",
+      "clarabel": "0.11.1",
+      "osqp": "1.1.3",
+      "yfinance": "1.7.0",
+      "nonlinshrink": "0.7",
+      "matplotlib": "3.10.7",
+      "pytest": "9.1.1",
+      "threadpoolctl": "3.6.0"
+    }
+  },
+  "config": {
+    "profile": "v2-development",
+    "portfolio": {
+      "gamma": 0.05,
+      "cost_rate": 0.001,
+      "max_weight": 0.1,
+      "turnover_cap": 0.3,
+      "min_weight": 0.0
+    },
+    "model": {
+      "feature_dim": 11,
+      "state_dim": 7,
+      "hidden": 64,
+      "hidden2": 32,
+      "dropout": 0.1,
+      "weight_decay": 0.0001,
+      "seed": 20261217,
+      "mse_epochs": 400,
+      "mse_lr": 0.002,
+      "mse_val_months": 24,
+      "mse_patience": 60,
+      "dfl_epochs": 15,
+      "dfl_patience": 4,
+      "dfl_chunk_months": 24,
+      "dfl_lr": 0.0005,
+      "dfl_weight_decay": 0.0001,
+      "pinball_weight": 0.05,
+      "coverage_alpha": 0.1,
+      "ambiguity_factors": 5,
+      "batch_months": 0
+    },
+    "experiment": {
+      "portfolio": {
+        "gamma": 0.05,
+        "cost_rate": 0.001,
+        "max_weight": 0.1,
+        "turnover_cap": 0.3,
+        "min_weight": 0.0
+      },
+      "model": {
+        "feature_dim": 11,
+        "state_dim": 7,
+        "hidden": 64,
+        "hidden2": 32,
+        "dropout": 0.1,
+        "weight_decay": 0.0001,
+        "seed": 20261217,
+        "mse_epochs": 400,
+        "mse_lr": 0.002,
+        "mse_val_months": 24,
+        "mse_patience": 60,
+        "dfl_epochs": 15,
+        "dfl_patience": 4,
+        "dfl_chunk_months": 24,
+        "dfl_lr": 0.0005,
+        "dfl_weight_decay": 0.0001,
+        "pinball_weight": 0.05,
+        "coverage_alpha": 0.1,
+        "ambiguity_factors": 5,
+        "batch_months": 0
+      },
+      "n_bootstrap": 20,
+      "n_perturb": 5,
+      "perturbation_scale": 0.2,
+      "seed": 20261217
+    },
+    "v2": {
+      "seeds": [
+        20261217,
+        20261218,
+        20261219
+      ],
+      "scale_pretrain_epochs": 400,
+      "scale_lr": 0.003,
+      "scale_weight_decay": 0.01,
+      "ridge_alphas": [
+        0.1,
+        1.0,
+        10.0,
+        100.0,
+        1000.0
+      ],
+      "n_boot": 2000,
+      "cost_bps": [
+        0.0,
+        5.0,
+        10.0,
+        20.0,
+        50.0
+      ],
+      "mondrian_min_regime_calib": 5,
+      "quick": false
+    }
+  },
+  "config_hash": "a283e76c066e3b2a738e646b84fd4b12ecbff1f26d728f1cde665e78698c2607",
+  "outputs": {
+    "bootstrap_holm.csv": {
+      "bytes": 792,
+      "sha256": "d424d1c753a0eec368b6b41853c2f7e81acb852ee3dc2a6a85966f9aba11aa85"
+    },
+    "cost_sensitivity.csv": {
+      "bytes": 8170,
+      "sha256": "117ca8c424dc010ad019a5e91d3a039b64f9cb1016d6f13929aa6ffa1cf2a85b"
+    },
+    "environment.json": {
+      "bytes": 484,
+      "sha256": "8b159f97ec730acd6c69a45be2f1929e855e779fd962d77f13fda24cac671f55"
+    },
+    "monthly_returns_by_seed.csv": {
+      "bytes": 425243,
+      "sha256": "405f0aaa145e5e5b3541df500c4d903af0a26385926759f915c40ce7c3ff360a"
+    },
+    "monthly_returns_seed_averaged.csv": {
+      "bytes": 29794,
+      "sha256": "98b05dd5d97cecc4c8ec9f50152578758d90b30d93497750ad5bf3f4e14af0ab"
+    },
+    "performance_by_seed.csv": {
+      "bytes": 8706,
+      "sha256": "3fd17bb2a190a47b340b6d224b5a11e2e492f0cf214e28855fd05b546e675219"
+    },
+    "performance_seed_averaged.csv": {
+      "bytes": 5444,
+      "sha256": "7ccb7427e9232f3bf39ecb35010b5d049c490deccf68effec15d15a94e0431f2"
+    },
+    "performance_summary.csv": {
+      "bytes": 9868,
+      "sha256": "cfd817eb20ad5bcec9c6034759d57c60de5dda8f5bcdb787929489b5479120a4"
+    },
+    "report.md": {
+      "bytes": 7992,
+      "sha256": "a33079ba8fdc22e56903630fb48cdf000fac142904c09b21a9e8a5d02308e3e7"
+    },
+    "results.json": {
+      "bytes": 22784,
+      "sha256": "984d49cda2f56ad1c0ba83ee5e76141384bb053ad5f8cd443154cb5b9e7175c4"
+    },
+    "subperiod_robustness.csv": {
+      "bytes": 7467,
+      "sha256": "4861d086c0695689b1ac9086183689d4bac76f12f3aafe21e40330d867b7b088"
+    },
+    "weights.npz": {
+      "bytes": 3455243,
+      "sha256": "095fbf93589c03d411f73a87afe6dc8974146720fec03f46456ec5ebcaade027"
+    }
+  },
+  "inputs": {
+    "data/processed/panel.npz": {
+      "bytes": 10395476,
+      "sha256": "0cf0a74a8f0bee64b27e3d7d8e132a3f246bfa9fe1cc8fc3d066e6b4f5463c64"
+    },
+    "data/processed/panel_meta.json": {
+      "bytes": 1272,
+      "sha256": "a8bf1ab1346aa5d5b2c48e6e2f3ff31e6e7083d32bac0fb4314fa5773b9ebef5"
+    },
+    "data/raw/prices.csv": {
+      "bytes": 9719241,
+      "sha256": "46939d7fde4ba72f92bc0356749453524865a389e4fdc51ac31186d557c83539"
+    }
+  },
+  "extra": {
+    "profile": "v2-development",
+    "exploratory": true,
+    "report": "report.md"
+  }
+}

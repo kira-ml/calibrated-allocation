@@ -1,0 +1,96 @@
+"""One-command flagship orchestrator: optional data refresh, run, validate, tests."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+
+for _var in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+):
+    os.environ.setdefault(_var, "1")
+
+from calibrated_allocation import config as C  # noqa: E402
+from calibrated_allocation.validation import validate_panel  # noqa: E402
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run the flagship calibrated-allocation workflow"
+    )
+    parser.add_argument("--profile", choices=["v1", "v2"], default="v2")
+    parser.add_argument("--output", default="artifacts/v2")
+    parser.add_argument("--seeds", type=int, default=3)
+    parser.add_argument(
+        "--quick", action="store_true", help="Fast smoke run; not for research claims"
+    )
+    parser.add_argument(
+        "--refresh-data",
+        action="store_true",
+        help="Re-download Yahoo data and rebuild panel first",
+    )
+    parser.add_argument("--skip-tests", action="store_true")
+    args = parser.parse_args()
+
+    if args.refresh_data:
+        from calibrated_allocation.data import build_dataset
+
+        print(
+            "Refreshing raw data from Yahoo Finance and rebuilding panel...", flush=True
+        )
+        build_dataset(force_download=True)
+
+    from calibrated_allocation.data import load_dataset
+
+    validate_panel(load_dataset())
+    print("Panel validation passed.", flush=True)
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "calibrated_allocation",
+        "run",
+        "--profile",
+        args.profile,
+    ]
+    if args.profile == "v2":
+        cmd += ["--output", args.output, "--seeds", str(args.seeds)]
+    if args.quick:
+        cmd.append("--quick")
+    rc = subprocess.run(cmd, cwd=C.ROOT).returncode
+    if rc != 0:
+        return rc
+
+    out = C.ROOT / args.output if not os.path.isabs(args.output) else args.output
+    if args.profile == "v2":
+        rc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "calibrated_allocation",
+                "validate",
+                "--artifacts",
+                str(out),
+            ],
+            cwd=C.ROOT,
+        ).returncode
+        if rc != 0:
+            return rc
+
+    if not args.skip_tests:
+        rc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"], cwd=C.ROOT
+        ).returncode
+        if rc != 0:
+            return rc
+    print("Workflow complete.", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

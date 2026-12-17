@@ -261,6 +261,7 @@ def train_dfl(
     mcfg: ModelConfig,
     adaptive: bool,
     verbose: bool = False,
+    scale_init_state: dict | None = None,
 ) -> tuple[ForecastNet, ScaleNet | None, list[float], dict]:
     """Fine-tune through the differentiable layer with training-tail early stopping.
 
@@ -306,6 +307,8 @@ def train_dfl(
                 input_dim=state_z_train.shape[-1] + 1,
                 init_radius=math.sqrt(max(2, mcfg.ambiguity_factors)) * 1.5,
             )
+            if scale_init_state is not None:
+                scale_net.load_state_dict(scale_init_state)
             params += list(scale_net.parameters())
         opt = torch.optim.AdamW(
             params, lr=mcfg.dfl_lr, weight_decay=mcfg.dfl_weight_decay
@@ -425,6 +428,101 @@ def train_dfl(
     if scale_net is not None:
         scale_net.eval()
     return model, scale_net, hist, info
+
+
+def train_scale_quantile(
+    state_z: np.ndarray,
+    mu_hat: np.ndarray,
+    target: np.ndarray,
+    A: np.ndarray,
+    disp_mean: float,
+    disp_std: float,
+    alpha: float = 0.10,
+    *,
+    n_factors: int = 5,
+    epochs: int = 400,
+    lr: float = 3e-3,
+    weight_decay: float = 1e-2,
+    seed: int = 0,
+    verbose: bool = False,
+) -> tuple[ScaleNet, list[float]]:
+    """Pre-train the radius head by pinball regression on training residuals.
+
+    The target is the projected Mahalanobis residual norm of the base forecaster.
+    This is a training-only initialization for the DFL-adaptive radius head; split
+    conformal calibration is still applied afterward on held-out calibration months.
+    """
+    torch.manual_seed(seed)
+    scale_net = ScaleNet(
+        input_dim=state_z.shape[-1] + 1,
+        init_radius=math.sqrt(max(2, n_factors)) * 1.5,
+    )
+    opt = torch.optim.AdamW(scale_net.parameters(), lr=lr, weight_decay=weight_decay)
+    z = torch.tensor(state_z, dtype=torch.float32)
+    mu = torch.tensor(mu_hat, dtype=torch.float32)
+    delta = torch.tensor(target, dtype=torch.float32) - mu
+    A_t = torch.tensor(A, dtype=torch.float32)
+    err = torch.linalg.norm(torch.einsum("tij,tj->ti", A_t, delta), dim=1).detach()
+    tau = 1.0 - alpha
+    hist: list[float] = []
+    scale_net.train()
+    for epoch in range(epochs):
+        opt.zero_grad()
+        radius = scale_net(_state_aug(z, mu, disp_mean, disp_std))
+        e = err - radius
+        loss = torch.maximum(tau * e, (tau - 1.0) * e).mean()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(scale_net.parameters(), 2.0)
+        opt.step()
+        hist.append(float(loss.detach()))
+        if verbose and (epoch == 0 or (epoch + 1) % 100 == 0 or epoch == epochs - 1):
+            print(f"  [scale-quantile] epoch {epoch + 1:4d} pinball {hist[-1]:.5f}", flush=True)
+    scale_net.eval()
+    return scale_net, hist
+
+
+def fit_ridge_forecaster(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_all: np.ndarray,
+    alphas: tuple[float, ...] = (0.1, 1.0, 10.0, 100.0, 1000.0),
+    val_months: int = 24,
+) -> tuple[np.ndarray, dict]:
+    """Ridge cross-sectional forecaster with alpha selected on a training tail.
+
+    Returns cross-sectionally demeaned predictions for every month in X_all and a
+    small provenance dictionary. No calibration or test data enters selection.
+    """
+    from sklearn.linear_model import Ridge
+
+    T, N, F = X_train.shape
+    val = min(int(val_months), max(0, T // 4))
+    fit = T - val
+    x_fit = X_train[:fit].reshape(-1, F)
+    y_fit = y_train[:fit].ravel()
+    candidates: dict[str, float] = {}
+    best_alpha = float(alphas[0])
+    best_mse = float("inf")
+    if val > 0:
+        x_val = X_train[fit:].reshape(-1, F)
+        y_val = y_train[fit:].ravel()
+        for alpha in alphas:
+            model = Ridge(alpha=float(alpha)).fit(x_fit, y_fit)
+            mse = float(np.mean((model.predict(x_val) - y_val) ** 2))
+            candidates[f"{float(alpha):g}"] = mse
+            if mse < best_mse:
+                best_mse = mse
+                best_alpha = float(alpha)
+    model = Ridge(alpha=best_alpha).fit(X_train.reshape(-1, F), y_train.ravel())
+    pred = model.predict(X_all.reshape(-1, F)).reshape(len(X_all), N)
+    pred = pred - pred.mean(axis=1, keepdims=True)
+    info = {
+        "alpha": best_alpha,
+        "val_months": int(val),
+        "val_mse": float(best_mse) if np.isfinite(best_mse) else None,
+        "candidate_val_mse": candidates,
+    }
+    return pred.astype(float), info
 
 
 @torch.no_grad()

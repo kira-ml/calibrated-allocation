@@ -1,5 +1,20 @@
 # Decisions
 
+## D0 — Preserve v1 confirmatory artifacts; isolate v2 as exploratory (2026-12-17)
+
+**Decision:** keep v1 `artifacts/` and reports unchanged; write v0.2 development-profile
+outputs to `artifacts/v2/` and label them exploratory because they reuse the same
+2019–2026 test path.
+
+**Alternatives:** overwrite v1 artifacts with v2; or immediately treat v2 as
+confirmatory.
+
+**Consequence:** no new confirmatory claim; v2 is a methodological/engineering upgrade.
+A fresh universe or holdout is required to confirm the v2 improvements.
+
+**Reversal:** pre-register a new universe/protocol, run v2 once, and evaluate with the same
+decision discipline.
+
 ## D1 — Fixed-universe Yahoo Finance panel (2026-12-17)
 
 **Decision:** Use 50 liquid US large caps with complete Yahoo Finance history from 2002
@@ -52,3 +67,28 @@ the known full-dimensional DRO collapse toward 1/N.
 **Reversal:** If the factor projection discards the economically dominant error directions,
 full robust MVO with a better-designed tractable set (e.g., separable factor + idio budget)
 may be preferable.
+## D5 ? v0.2 development profile contents (2026-12-17)
+
+**Decision:** add Ridge comparator, quantile-pretrained radius head, Mondrian calibration,
+three seeds, cost/subperiod sensitivity, Holm adjustment, validation, manifest, CLI, CI, and
+auto-report as a separate `v2` profile.
+
+**Alternatives:** leave the prototype unchanged; rewrite from scratch; silently overwrite v1.
+
+**Consequence:** stronger engineering and diagnostics, but added complexity and more
+comparisons. Holm adjusts only the declared v2 contrast family; all v2 results remain
+exploratory until replicated.
+
+## D6 ? Radius pre-training and calibration semantics (2026-12-17)
+
+**Decision:** pre-train ScaleNet with pinball regression on training residuals, then apply
+pooled CQR and Mondrian regime calibration on 2016?2018. Coverage is reported for the
+projected realized-return residual, not the conditional mean.
+
+**Alternatives:** keep constant-initialized radius (v1); claim conditional-mean coverage.
+
+**Consequence:** in the full 3-seed v2 run the raw radius varies with state (CV 0.24–0.40 vs
+near zero in v1), but test factor coverage fell to 0.702/0.904/0.883 across seeds (Mondrian
+0.745/0.883/0.915). State dependence is not validated as a conditional-mean or robust
+out-of-sample uncertainty set; shift-aware/blocked/online conformal calibration is required
+next. Do not overstate adaptivity.

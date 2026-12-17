@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "calibrated-allocation"
-version = "0.1.0"
+version = "0.2.0"
 description = "Decision-focused learning with differentiable optimization for robust portfolio allocation"
 requires-python = ">=3.10"
 dependencies = [
@@ -25,6 +25,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest==9.1.1"]
+
+[project.scripts]
+calibrated-allocation = "calibrated_allocation.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

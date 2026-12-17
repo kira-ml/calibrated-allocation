@@ -85,6 +85,62 @@ def calibrate_adaptive_radius(
     }
 
 
+def calibrate_mondrian_adaptive_radius(
+    mu_calib: np.ndarray,
+    raw_radius_calib: np.ndarray,
+    target_calib: np.ndarray,
+    Sigma_calib: np.ndarray,
+    regimes_calib: np.ndarray,
+    n_factors: int | None,
+    alpha: float,
+    min_regime_calib: int = 5,
+) -> dict:
+    """Mondrian (group-conditional) CQR multiplier by ex-ante volatility regime.
+
+    Regimes with fewer than `min_regime_calib` calibration observations fall back
+    to the pooled quantile. Regimes are known before the outcome, so this remains
+    a valid split-conformal group calibration under within-regime exchangeability.
+    """
+    scores = projected_scores(mu_calib, target_calib, Sigma_calib, n_factors)
+    raw = np.clip(np.asarray(raw_radius_calib, dtype=float), 1e-6, None)
+    ratios = scores / raw
+    regimes = np.asarray(regimes_calib).astype(str)
+    pooled_q, pooled_level = conformal_order_stat(ratios, alpha)
+    q_by_regime: dict[str, float] = {}
+    for regime in sorted(set(regimes)):
+        mask = regimes == regime
+        if int(mask.sum()) >= min_regime_calib:
+            q, _ = conformal_order_stat(ratios[mask], alpha)
+        else:
+            q = pooled_q
+        q_by_regime[regime] = float(q)
+    return {
+        "scores": scores,
+        "raw_radius": raw,
+        "ratios": ratios,
+        "pooled_quantile": float(pooled_q),
+        "q_by_regime": q_by_regime,
+        "alpha": alpha,
+        "n_calib": int(len(scores)),
+        "level": pooled_level,
+    }
+
+
+def apply_mondrian_radius(
+    raw_radius: np.ndarray,
+    regimes: np.ndarray,
+    q_by_regime: dict[str, float],
+    pooled_quantile: float,
+) -> np.ndarray:
+    """Apply regime-specific conformal multipliers to raw radii."""
+    raw = np.clip(np.asarray(raw_radius, dtype=float), 1e-6, None)
+    regimes = np.asarray(regimes).astype(str)
+    q = np.full(len(raw), float(pooled_quantile), dtype=float)
+    for regime, value in q_by_regime.items():
+        q[regimes == regime] = float(value)
+    return raw * q
+
+
 def coverage_report(
     scores: np.ndarray,
     radius: np.ndarray,

@@ -1,5 +1,36 @@
 # Worklog
 
+## 2026-12-17 — Session 3: Flagship v0.2 upgrade
+
+**Goal:** elevate the initial research prototype to a modular, production-grade flagship
+while preserving v1 confirmatory artifacts and purpose.
+
+**Weaknesses assessed:** monolithic v1 runner; no CLI/orchestrator; weak early-stopped MSE
+comparator; constant radius head; realized-return residual coverage not conditional-mean;
+single seed; no multiplicity adjustment or cost sensitivity; no manifest/hash provenance;
+manual reports; no CI.
+
+**Implemented:**
+- Validation, provenance, diagnostics, auto-reporting, CLI, `scripts/run_all.py`.
+- v2 development profile in `v2.py`: Ridge comparator, quantile-pretrained state-dependent
+  radius, Mondrian regime conformal multipliers, multi-seed, cost/subperiod sensitivity,
+  Holm-adjusted bootstrap, auto report, SHA-256 manifest/environment, 16 strategies.
+- `artifacts/v2/` output isolated from frozen v1 `artifacts/`.
+- 32 tests; CI workflow Ubuntu/Windows; CHANGELOG; README v0.2 sections.
+
+**Full 3-seed v2 run (exit 0, 1332 s):** seed-averaged Sharpe: 1/N 0.865, Michaud 0.861,
+HERC 0.816, HRP 0.763, robust full 0.670, ridge plug-in 0.631, DFL det 0.620, DFL adaptive
+0.609, Mondrian 0.608, plug-in 0.607. All v2 contrasts non-significant after Holm (adaptive
+vs plugin +0.002, p_Holm 1.0; det vs plugin +0.013, p_Holm 0.872). State-dependent radius
+now varies (raw CV 0.24–0.40) but factor coverage fell to 0.702/0.904/0.883 across seeds
+(Mondrian 0.745/0.883/0.915), an important conformal-shift failure. Full report:
+`artifacts/v2/report.md`; summary: `reports/v2_development_summary.md`.
+
+**Checks:** 32 tests pass; `scripts/run_all.py --quick` exit 0 (validate → v2 quick →
+manifest verify → pytest); v2 manifest 12 outputs verified; README links valid.
+
+**Next action:** inspect/final commit and push to public repo; no new confirmatory claim.
+
 ## 2026-12-17 — Session 2: README + reproducibility hardening
 
 **Goal:** make the project accessible, visually clear, and runnable by external

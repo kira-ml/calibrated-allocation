@@ -1,0 +1,9 @@
+contrast,delta_sharpe,delta_ann_excess_return_pct,p_raw,p_holm,holm_significant_05
+dfl_adaptive_vs_plugin,0.0023886155320387292,0.3208371017863185,0.972,1.0,False
+dfl_deterministic_vs_plugin,0.01268161953184399,0.17082719696130289,0.10899999999999999,0.8719999999999999,False
+ridge_plugin_vs_plugin,0.02426967335560304,1.899283692201232,0.817,1.0,False
+dfl_adaptive_vs_ridge_plugin,-0.02188105782356431,-1.5784465904149134,0.871,1.0,False
+dfl_deterministic_vs_ridge_plugin,-0.011588053823759048,-1.728456495239929,0.929,1.0,False
+dfl_mondrian_vs_adaptive,-0.001203104529525878,-0.0183783312464052,0.644,1.0,False
+dfl_adaptive_vs_equal_weight,-0.25580274731317487,-6.321619138414639,0.181,1.0,False
+ridge_plugin_vs_equal_weight,-0.23392168948961056,-4.743172547999725,0.166,1.0,False

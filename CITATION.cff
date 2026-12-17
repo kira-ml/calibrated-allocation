@@ -7,7 +7,7 @@ authors:
 repository-code: "https://github.com/kira-ml/calibrated-allocation"
 url: "https://github.com/kira-ml/calibrated-allocation"
 license: MIT
-version: "0.1.0"
+version: "0.2.0"
 date-released: "2026-12-17"
 keywords:
   - decision-focused learning
@@ -16,8 +16,12 @@ keywords:
   - conformal prediction
   - distributionally robust optimization
   - reproducible research
+  - multi-seed evaluation
 abstract: >-
-  A CPU-reproducible research pipeline for evaluating decision-focused portfolio
+  A CPU-reproducible research platform for evaluating decision-focused portfolio
   allocation through a differentiable convex optimization layer with conformal
-  ambiguity sets, including a pre-registered 94-month out-of-sample test and a
-  negative-result-first report.
+  ambiguity sets. Includes a pre-registered 94-month negative-result-first study,
+  a preserved v1 evidence set, and a v0.2 exploratory development profile with a
+  ridge comparator, quantile-pretrained state-dependent radius head, Mondrian
+  regime calibration, multi-seed replication, cost sensitivity, Holm-adjusted
+  contrasts, SHA-256 manifests, automatic reporting, CLI, and CI.
