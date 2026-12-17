@@ -14,12 +14,14 @@ run; artifacts and reports are in the follow-up commit).
    US mega-cap rally. The paired block bootstrap measures sampling noise under
    stationarity, not regime shift. Subperiod analysis shows the adaptive DFL comparison is
    not sign-stable (+0.063 in 2019–2022, −0.120 in 2023–2026).
-3. **MSE baseline fairness.** Training-tail early stopping selected epoch 1 and near-zero
-   forecasts (prediction std ≈0.04% vs target std ≈6.2%). This is an honest MSE-optimal
-   response to low signal-to-noise, but it makes plug-in MVO a low-volatility/risk tilt
-   rather than an alpha bet. An overfit 400-epoch MSE baseline was therefore run as an
-   exploratory diagnostic: it does show a huge optimism gap (99.5% of claimed gain
-   illusory), but its Sharpe (0.773) is still below 1/N (0.865).
+3. **MSE baseline fairness.** Training-tail early stopping selected epoch 1, and refit
+   applied one AdamW step from random initialization (`mse_first == mse_final = 47.32`).
+   The 0.04% prediction dispersion is initialization scale, not learned shrinkage; the
+   pre-registered plug-in is effectively an untrained network, not a competent trained
+   comparator. An overfit 400-epoch MSE baseline and a ridge baseline were run as
+   exploratory diagnostics: they beat the untrained plug-in pointwise (Sharpe 0.773 and
+   0.661) but both still trail 1/N (0.865). The REJECT is for the pre-registered adaptive
+   architecture, not a claim that DFL loses to every competent plug-in.
 4. **Pre-registration amendments.** A1 (MSE early stopping), A2 (layer risk/ambiguity
    separation, drift-adjusted turnover, conformal order statistic, chunked DFL), and A3
    (compact factor B, QP-only deterministic DFL, reduced epochs/resamples/draws) were all
@@ -35,7 +37,7 @@ run; artifacts and reports are in the follow-up commit).
    (+6.19%/yr) is confounded: its predicted gain over 1/N is negative (−0.20%/yr), so the
    gap mostly reflects a risk tilt losing to mega-cap-led 1/N, not forecast over-optimism.
    The clean curse evidence comes from the exploratory overfit-MSE baseline and the
-   assumption-calibrated synthetic DGP, both of which are explicitly non-confirmatory.
+   illustrative synthetic DGP, both of which are explicitly non-confirmatory.
 7. **Solver and gradient precision.** CVXPYlayers uses implicit differentiation; active-set
    degeneracy and the SCS fallback can introduce numerical error. The layer is tested
    against CVXPY with a separate full risk `R` and compact factor `B`, and gradients are
@@ -88,7 +90,58 @@ zero and the comparison is secondary.
 
 ## 4. Independent red-team review
 
-[To be appended from the independent red-team agent response.]
+**Independent verdict: PASS — the REJECT verdict survives; mislabels and the untrained
+comparator do not overturn it.** The independent reviewer confirmed headline numbers match
+artifacts (0.865/0.861/0.816/0.763/0.622/0.642/0.608; ΔSharpe −0.014 [−0.221, 0.167];
++0.020 [0.005, 0.037]; coverage 0.968; optimism −0.20/−6.39/+6.19), verified `||B w||₂ ≡
+||L'w||₂` and projected Mahalanobis ≡ pseudoinverse norm, full-risk `R` consistency in
+training/inference, point-in-time features, drift-adjusted cost, exact conformal order
+statistic, and found no metric gaming or test-set tuning.
+
+**Findings and required edits, all addressed in the brief/matrix:**
+
+1. **“Adaptive” radius is constant at initialization (high).** `ScaleNet` initializes at
+   `sqrt(5)*1.5 = 3.354` with zero final-layer weight; raw calibration radius 3.355; final
+   yearly means 3.715–3.725; adaptive ≡ fixed factor robust (ΔSharpe 0.000). H3’s own
+   disconfirmer is met. **Edit applied:** C4 now says coverage of realized-return residual
+   is supported but adaptation is rejected; headline renamed fixed factor-projected
+   conformal.
+2. **DFL-deterministic edge is exploratory and multiplicity-fragile (high).** The nominal
+   CI excludes zero (two-sided p ≈0.012), but it is 1 of 11 unadjusted contrasts
+   (Bonferroni threshold 0.0045), DFL had 3 AdamW steps against an effectively untrained
+   comparator, and no seed variance is measured. **Edit applied:** “statistically
+   detectable” removed; C2 downgraded to nominal/exploratory; the literal ADOPT clause and
+   the reason for overriding it are stated.
+3. **Conformal coverage target is realized-return residual, not conditional mean
+   (medium).** Score uses `y − μ̂` with return covariance; return noise (~6.2%) dominates
+   forecast scale (~0.04%), so μ* coverage is not tested. **Edit applied:** all coverage
+   descriptions now say realized-return residual; derived guarantee is limited to that
+   residual under exchangeability.
+4. **Boundary label overlap / A1 ridge provenance (medium).** The last train target
+   (Jan-2016 return) and last calibration target (Jan-2019 return) are realized at the
+   next split’s first decision date; they are known at that date, so no post-decision
+   information enters, though there is no embargo. The A1 ridge check inspected test R²
+   ≈0.04% (not 0.4%) and was a disclosed test-set peek. **Edit applied:** boundary timing
+   and A1 peek disclosed in brief/contract; 0.4% corrected to 0.04%.
+5. **MSE baseline is effectively untrained (medium).** Early stopping selected epoch 1;
+   `mse_first == mse_final`; the 0.04% dispersion is initialization scale, not learned
+   shrinkage. **Edit applied:** brief now calls the comparator weak/effectively untrained;
+   stronger exploratory plug-ins (ridge 0.661, overfit MSE 0.773) beat it pointwise but
+   still trail 1/N (0.865). The claim is narrowed to the pre-registered adaptive
+   architecture, not DFL versus any competent plug-in.
+6. **Synthetic DGP is illustrative, not calibrated (medium).** Assumed forecast dispersion
+   0.2× return is ~31× the fitted early-stopped scale, so 99.3% illusory is an artifact of
+   the DGP. **Edit applied:** C10/brief relabeled illustrative; overfit-MSE diagnostic is
+   the real-data illustration. Overfit “17.29%/yr” is gross `μ̂'(w−w_eq)`, not net of
+   risk/cost; brief labels it predicted gross gain.
+
+**Strongest residual objection.** “One positive secondary comparison comes from 3 gradient
+steps of an untrained net; there is no unbiased trained plug-in comparator.” The REJECT
+stands, but the work does not establish that DFL loses to a competent plug-in MVO; it
+establishes that the adaptive conformal architecture fails, the radius is constant, and
+even stronger exploratory plug-ins fail to beat 1/N. **Not verified:** seed-replication
+variance, Holm-adjusted p-values across all contrasts (computed approximately), and a
+survivor-free replication.
 
 ## 5. “Too good to be true” checks
 

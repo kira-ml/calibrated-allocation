@@ -40,9 +40,11 @@ any test metric. See `reports/research_contract.md` A2.
 
 **Amendment A1 (before test inspection):** The first full run was terminated during DFL
 training after the training log showed the MSE network overfitting (in-sample loss 41.3 vs
-target variance 51.8) while a ridge benchmark had only ≈0.4% out-of-sample R². The
+target variance 51.8). A ridge feature-alignment diagnostic inspected calibration R²
+≈0.42% and **test R² ≈0.04%** (a disclosed test-set peek; not a strategy metric and not
+used to select the final model, but it informed the early-stopping amendment). The
 pre-registration was amended to select the MSE epoch count by early stopping on the last
 24 months of the training window (2014–2015) and refit on all training months. Training-tail
-validation selected epoch 1 and near-zero forecasts (pred_std ≈0.04 vs target_std ≈6.9),
-which is the MSE-optimal response to a very low signal-to-noise cross-section. No test
-metric from the terminated run was read or used. See `reports/research_contract.md`.
+validation selected epoch 1, so the MSE baseline is effectively an initialization-scale
+network (pred_std ≈0.04 vs target_std ≈6.9), not a fully trained forecaster. No strategy's
+test metrics from the terminated run were read. See `reports/research_contract.md`.

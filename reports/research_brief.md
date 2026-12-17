@@ -7,43 +7,55 @@ differentiable convex layer and conformal ambiguity.
 **Artifacts:** `artifacts/results.json`, `artifacts/performance.csv`,
 `artifacts/generated_tables.md` sources, `reports/generated_tables.md`,
 `artifacts/weights.npz`, figures in `artifacts/`.
-**Protocol:** `reports/research_contract.md` (including amendments A1 and A2),
-`reports/source_log.md`, `reports/ai_decision_record.md`, `reports/red_team_memo.md`.
+**Protocol:** `reports/research_contract.md` (including amendments A1, A2, and A3),
+`reports/source_log.md`, `reports/ai_decision_record.md`, `reports/red_team_memo.md`,
+`reports/verification_record.md`.
 
 ## 1. Bottom line
 
 **Verdict: REJECT for adoption of the adaptive conformal DFL layer; inferential status of
 the primary Sharpe difference is inconclusive (point estimate negative, interval spans
-zero). The small positive DFL deterministic-vs-plug-in edge is statistically detectable
-but economically negligible and does not beat simple 1/N or hierarchical baselines.
+zero). The small positive DFL deterministic-vs-plug-in edge is nominal and exploratory,
+not robust to multiple testing, and does not beat simple 1/N or hierarchical baselines.
 Decision: do not adopt the decision-focused layer for this mandate; prefer 1/N, Michaud,
-or HERC. Confidence in the adoption rejection: moderate, limited by one survivor-biased
-universe and one test path.**
+or HERC. Confidence: low-to-moderate, limited by a weak (effectively untrained) plug-in
+comparator, a disclosed test-set ridge diagnostic in amendment A1, a survivor-biased
+universe, and one test path.**
 
 The pre-registered primary comparison — `dfl_adaptive_calibrated` vs plug-in MVO — is a
 null-to-slightly-negative result: net Sharpe 0.608 vs 0.622, ΔSharpe −0.014 (95% paired
 block-bootstrap CI [−0.221, +0.167]), annualized excess return +0.09% (CI [−2.37, +2.66]).
-DFL deterministic does beat plug-in MVO by a little (Sharpe 0.642 vs 0.622, ΔSharpe
-+0.020, CI [+0.005, +0.037]) with lower drawdown and the same low turnover, but 1/N
-(Sharpe 0.865), Michaud (0.861), HERC (0.816), and HRP (0.763) all dominate both. The
-conformal factor radius has high marginal coverage (96.8%), but it is nearly constant and
-is **not** full-parameter coverage (0% full-space coverage under the factor radius). The
-optimizer's curse is clearly visible in unshrunk forecasts (overfit-MSE plug-in claims
-17.29%/yr predicted gain over 1/N and realizes 0.09%/yr; 99.5% illusory), but the
-pre-registered early-stopped baseline already shrinks forecasts to near zero, so the clean
-curse mechanism does not drive its underperformance.
+DFL deterministic beats the weak plug-in by a little (Sharpe 0.642 vs 0.622, ΔSharpe
++0.020, nominal CI [+0.005, +0.037]) with lower drawdown and the same low turnover; this is
+one of 11 unadjusted exploratory bootstrap contrasts (two-sided p ≈0.012; not significant
+after Bonferroni/Holm across 11). 1/N (Sharpe 0.865), Michaud (0.861), HERC (0.816), and
+HRP (0.763) dominate both. Exploratory stronger plug-in baselines also beat the weak
+plug-in pointwise but still trail 1/N: ridge Sharpe 0.661, overfit 400-epoch MSE Sharpe
+0.773.
+
+The conformal factor radius covers the projected **realized-return residual** at 96.8%
+(above nominal), but the learned radius is effectively constant at its initialization
+(3.355 raw → 3.718 calibrated; yearly means 3.715–3.725), so the “adaptive” claim is not
+supported and the method is behaviorally a fixed factor-projected robust MVO. Coverage is
+**not** coverage of the conditional mean: realized-return noise dominates the residual.
+Full-space coverage under the factor radius is 0%. The optimizer's curse is clearly visible
+in unshrunk forecasts (exploratory 400-epoch MSE plug-in claims 17.29%/yr predicted gain
+over 1/N and realizes 0.09%/yr; 99.5% illusory), but the pre-registered baseline selected
+epoch 1 and is effectively an initialization-scale network, so the clean curse mechanism
+does not explain its underperformance.
 
 **Claim labels:** the performance, coverage, regret, optimism, and instability numbers
 below are **observed** on one 94-month out-of-sample path for a fixed survivor universe;
-the conformal coverage guarantee is **derived** under exchangeability; statements about
-the true conditional mean and real-world investability are **inferred/assumed**; the
-synthetic curse numbers are **derived from an assumed DGP**.
+the conformal coverage guarantee for realized-return residuals is **derived** under
+exchangeability; statements about the true conditional mean and real-world investability
+are **inferred/assumed**; the synthetic curse numbers are **illustrative under an assumed
+DGP**.
 
 ## 2. Question and decision
 
 Does training a return forecaster through a cost-aware, turnover-capped differentiable
 convex portfolio layer improve out-of-sample net Sharpe and reduce optimizer's-curse
-regret at matched turnover relative to an MSE-trained plug-in MVO pipeline, and does a
+regret under a common turnover cap relative to an MSE-trained plug-in MVO pipeline, and does a
 state-dependent conformal ambiguity radius preserve nominal coverage?
 
 The decision is whether to replace a separable ML→MVO pipeline with a DFL allocation
@@ -115,10 +127,12 @@ tuning was allowed.
   draws from trailing 36 monthly returns); plug-in MVO on MSE forecasts; fixed robust MVO
   with conformal full-space and factor-projected radii; DFL deterministic; DFL adaptive
   raw and conformally calibrated.
-- **Matched turnover.** Every strategy faces the same 0.30 L1 turnover cap and the same
-  10 bps cost; MVO-type strategies include cost in the objective, tracking baselines are
-  projected onto the constraints. Turnover is measured against drifted pre-trade weights,
-  so 1/N pays real rebalancing cost.
+- **Common turnover cap (not ex-post matched).** Every strategy faces the same 0.30 L1
+  turnover cap and the same 10 bps cost; MVO-type strategies include cost in the
+  objective, tracking baselines are projected onto the constraints. Turnover is measured
+  against drifted pre-trade weights, so 1/N pays real rebalancing cost. Realized one-way
+  turnover differs across strategies (0.025?0.148), so this is a common constraint, not
+  exact turnover matching.
 - **Inference.** Paired moving-block bootstrap (block 6, 2000 resamples) for Sharpe and
   mean-return differences. Only the primary `dfl_adaptive_calibrated` vs `mvo_plugin`
   comparison is pre-registered; all other comparisons are exploratory and unadjusted.
@@ -126,9 +140,12 @@ tuning was allowed.
 ### 3.4 Pre-registration amendments (before test inspection)
 
 - **A1.** First full run was terminated during training after the training log showed the
-  unregularized MSE network overfitting (in-sample loss 41.3 vs target variance 51.8;
-  ridge R² out of sample ≈0.4%). Added training-tail early stopping for MSE. No test
-  metric was read.
+  unregularized MSE network overfitting (in-sample loss 41.3 vs target variance 51.8).
+  A ridge feature-alignment diagnostic inspected calibration R² ≈0.42% and test R²
+  ≈0.04% (0.0004). This was a disclosed test-set peek, not a pre-registered strategy
+  metric and not used to select the final model, but it informed the early-stopping
+  amendment. Added training-tail early stopping for MSE. No pre-registered strategy test
+  metric from the terminated run was read.
 - **A2.** Second run was terminated after memory growth/slowdown and after a static code
   review found the layer used the factor ambiguity shape as its risk quadratic form.
   Separated full risk `R` from ambiguity shape `L`; added chunked DFL training and
@@ -170,12 +187,19 @@ upper bound.
 improve on plug-in MVO. It was slightly worse on drawdown (−21.6% vs −17.8%) and turnover
 (10.7% vs 2.8% one-way) with essentially the same return.
 
-**Secondary comparison.** `dfl_deterministic` vs `mvo_plugin`: ΔSharpe **+0.020**, CI
-[+0.005, +0.037], P(Δ > 0) = 0.994; Δ annualized excess return +0.27%, CI [+0.07, +0.50].
-This is a small, consistent edge across subperiods (ΔSharpe +0.016 in 2019–2022, +0.022 in
-2023–2026, +0.023 excluding 2020–2021), but it is economically tiny and **both remain well
-below 1/N**. Post-hoc, DFL deterministic vs 1/N: ΔSharpe −0.224, CI [−0.596, +0.085],
-P(Δ > 0) = 0.087; DFL deterministic is not dominant.
+**Secondary comparison.** `dfl_deterministic` vs `mvo_plugin`: ΔSharpe **+0.020**, nominal
+CI [+0.005, +0.037], P(Δ > 0) = 0.994; Δ annualized excess return +0.27%, CI [+0.07,
++0.50]. This is a small, consistent edge across subperiods (ΔSharpe +0.016 in 2019–2022,
++0.022 in 2023–2026, +0.023 excluding 2020–2021), but it is economically tiny, **both
+remain well below 1/N**, and it is one of 11 unadjusted exploratory bootstrap contrasts
+(two-sided p ≈ 0.012; not significant after Bonferroni/Holm). The plug-in comparator is
+also weak: early stopping selected epoch 1, so it is effectively an initialization-scale
+network; exploratory stronger plug-ins (ridge Sharpe 0.661; overfit 400-epoch MSE 0.773)
+beat it pointwise but still trail 1/N (0.865). Post-hoc, DFL deterministic vs 1/N:
+ΔSharpe −0.224, CI [−0.596, +0.085], P(Δ > 0) = 0.087; it is not dominant. The
+pre-registered ADOPT clause is literally met only by this secondary, unadjusted
+deterministic comparison; the decision rejects adoption because the primary adaptive
+comparison fails, the effective-adaptive claim fails, and simpler baselines dominate.
 
 **Subperiod fragility of the adaptive model.** DFL adaptive vs plug-in: ΔSharpe +0.063 in
 2019–2022 but −0.120 in 2023–2026, −0.097 excluding 2020–2021, and −0.065 excluding the
@@ -185,50 +209,60 @@ COVID crash. The sign is not robust.
 
 | Object | Test coverage (nominal 90%) | Mean score | Mean radius |
 |---|---:|---:|---:|
-| DFL adaptive, factor-projected | **0.968** (91/94) | 1.997 | 3.718 |
+| DFL adaptive, factor-projected, realized-return residual | **0.968** (91/94) | 1.997 | 3.718 |
 | Plug-in fixed, factor-projected | 0.968 | 1.997 | 3.711 |
 | Plug-in fixed, full 50-d | 0.957 | 7.335 | 10.240 |
 | Full 50-d score under factor radius | **0.000** (0/94) | 7.335 | 3.718 |
 
-The factor-projected set covers the projected parameter at ~97% (above the 90% nominal
-target; calibration uses the 34th of 36 scores, finite-sample guarantee 34/37 ≈ 91.9%).
-Coverage was 0.900–1.000 by test year and 0.958 in high-vol vs 0.971 in low-vol regimes.
-The full-space score is **never** covered by the factor radius; the factor set must not be
-sold as full-parameter coverage. A full-space conformal set covers its own score at 0.957,
-but its radius (10.24) is far larger.
+The factor-projected set covers the projected **realized-return residual** `y − μ̂` at
+~97% (above the 90% nominal target; calibration uses the 34th of 36 scores, finite-sample
+guarantee 34/37 ≈ 91.9% for that residual under exchangeability). Coverage was 0.900–1.000
+by test year and 0.958 in high-vol vs 0.971 in low-vol regimes. This is **not** coverage of
+the conditional mean `μ* − μ̂`: realized-return noise (~6.2%) is far larger than the
+forecast scale (~0.04% for the early-stopped MSE net), so the residual is dominated by
+return noise. The full-space score is **never** covered by the factor radius; the factor
+set must not be sold as full-parameter coverage. A full-space conformal set covers its own
+score at 0.957, but its radius (10.24) is far larger.
 
-**The learned radius is effectively constant.** Raw calibration radius averages 3.355;
-the conformal multiplier is 1.108; final radius averages 3.718 and ranges only 3.715–3.725
-in yearly means. DFL adaptive and fixed factor robust MVO give essentially identical
-weights and performance (ΔSharpe 0.000, CI [−0.004, +0.005]). The state-dependent head did
-not learn economically meaningful adaptation; the factor radius, not the state, drives the
-result.
+**The learned radius is effectively constant at its initialization.** `ScaleNet` starts
+at `sqrt(5)×1.5 = 3.354`; raw calibration radius averages 3.355; conformal multiplier
+1.108; final radius averages 3.718 and ranges only 3.715–3.725 in yearly means. DFL
+adaptive and fixed factor robust MVO give essentially identical weights and performance
+(ΔSharpe 0.000, CI [−0.004, +0.005]). H3’s own disconfirmer (“radius degenerate/constant”)
+is met: the state-dependent adaptation claim is **not supported**; the result is a fixed
+factor-projected conformal robust MVO, not an adaptive one.
 
 ### 4.3 Optimizer's curse: what is and is not identified
 
 - **Pre-registered plug-in MVO is not a clean curse case.** Its predicted gain over 1/N is
-  **−0.20%/yr**, realized gain −6.39%/yr, gap +6.19%/yr (t = 1.72). Because early-stopped
-  MSE forecasts are near zero (prediction std 0.04% vs target std 6.2%), the portfolio is a
-  low-volatility/risk tilt, not an alpha bet; the gap mostly reflects that risk tilt losing
-  to the 2019–2026 mega-cap rally. It is **not** evidence of forecast over-optimism.
+  **−0.20%/yr**, realized gain −6.39%/yr, gap +6.19%/yr (t = 1.72). Because the
+  early-stopped MSE net is effectively at initialization (prediction std 0.04% vs target
+  std 6.2%), the portfolio is a low-volatility/risk tilt, not an alpha bet; the gap mostly
+  reflects that risk tilt losing to the 2019–2026 mega-cap rally. It is **not** evidence of
+  forecast over-optimism.
 - **Exploratory overfit-MSE diagnostic (400 epochs, no early stopping).** Train R² 0.160
   and rank IC 0.288; test R² −0.033 and IC 0.024. Its plug-in optimizer claims
-  **17.29%/yr** predicted gain over 1/N but realizes **0.09%/yr** — **99.5% of the claimed
-  gain is illusory** (gap 17.20%/yr). Its Sharpe is 0.773, still below 1/N (0.865). A ridge
-  plug-in claims +3.52%/yr, realizes −4.03%/yr (gap 7.55%/yr), Sharpe 0.661.
-- **Assumption-calibrated synthetic DGP.** With forecast dispersion 0.2× return dispersion
-  and reliability ρ = 0.005 (0.5% forecast R²), 99.3% of the plug-in’s claimed gain is
-  illusory and the curse accounts for 74.4% of oracle gain. The true-utility-maximizing
-  shrinkage is **λ = 0** (ignore the forecast; risk-only), because the alpha signal is too
-  weak to pay for the estimation error. This is a mechanism check, not a real-world
-  estimate.
+  **17.29%/yr** gross predicted gain over 1/N but realizes **0.09%/yr** — **99.5% of the
+  claimed gain is illusory** (gap 17.20%/yr). Its Sharpe is 0.773, still below 1/N (0.865).
+  A ridge plug-in claims +3.52%/yr, realizes −4.03%/yr (gap 7.55%/yr), Sharpe 0.661. Both
+  stronger exploratory plug-ins beat the untrained plug-in but trail 1/N.
+- **Illustrative synthetic DGP (not calibrated to the fitted forecast scale).** With a
+  deliberately chosen forecast dispersion of 0.2× return dispersion (≈31× the early-stopped
+  MSE forecast scale) and reliability ρ = 0.005 (0.5% forecast R²), 99.3% of the plug-in’s
+  claimed gain is illusory and the curse accounts for 74.4% of oracle gain. The
+  true-utility-maximizing shrinkage is **λ = 0** (ignore the forecast; risk-only). The
+  99.3% figure is a property of the assumed DGP, not a real-world estimate; the overfit-MSE
+  diagnostic is the real-data illustration.
 
 **Interpretation.** The optimizer’s curse is real when forecasts are unshrunk or trained
-to in-sample fit. With honest early stopping, the MSE forecaster already shrinks to
-near-zero, so the plug-in optimizer is not primarily an error maximizer in this sample;
-the larger problem is that **cross-sectional monthly forecast skill is tiny** (test R²
-0.0001–0.0004; rank IC 0.02–0.03), so covariance risk tilts dominate and lose to 1/N during
-a mega-cap-led market.
+to in-sample fit. However, training-tail early stopping selected epoch 1, so the
+pre-registered plug-in is effectively an initialization-scale network, not a competent
+trained comparator. The larger problem is that **cross-sectional monthly forecast skill is
+tiny** (test R² 0.0001–0.0004; rank IC 0.02–0.03), so covariance risk tilts dominate and
+lose to 1/N during a mega-cap-led market. The experiment therefore does not establish that
+DFL fails against a *well-trained* plug-in; it establishes that the pre-registered adaptive
+architecture fails, that its learned radius is constant, and that even stronger exploratory
+plug-ins do not beat 1/N.
 
 ### 4.4 Regret, forecast quality, and weight stability
 
@@ -246,8 +280,8 @@ a mega-cap-led market.
   **worse** for adaptive (23.5 vs 7.8). It buys stability partly by being less responsive
   to signal, not by selectively filtering noise.
 - **Turnover/cost:** all strategies are below the 0.30 L1 cap; average one-way turnover
-  ranges 0.025–0.148. Annual cost drag is 0.06–0.35%. Turnover matching is therefore not
-  the source of the ranking.
+  ranges 0.025–0.148. Annual cost drag is 0.06–0.35%. Turnover differences are therefore
+  not the source of the ranking, though this is a common cap, not exact ex-post matching.
 
 ### 4.5 What would change the verdict
 
@@ -260,18 +294,19 @@ constraints. Those are the replications that would change the decision.
 
 ## 5. Alternatives and counter-case
 
-The strongest counter-case is that the pre-registered MSE baseline, after honest early
-stopping, shrinks forecasts to near zero because monthly cross-sectional signal-to-noise
-is tiny. In that world, plug-in MVO is essentially a covariance-driven minimum-variance
-portfolio and is already protected against the optimizer's curse by forecast shrinkage.
-The fair conclusion would then be that the curse is a property of *unshrunk* forecasts,
-and the parsimonious cure is shrinkage or a strong risk model—not architectural
-complexity. The overfit-MSE and shrinkage diagnostics directly test this mechanism.
+The strongest counter-case is that the pre-registered plug-in comparator is effectively
+untrained: early stopping selected epoch 1, so the MSE net sits at initialization scale and
+plug-in MVO is essentially a covariance-driven low-volatility portfolio. A competent
+separable pipeline using ridge or an overfit-then-shrunk MLP would be a stronger status quo;
+exploratory ridge (Sharpe 0.661) and 400-epoch MSE (0.773) plug-ins beat the untrained
+plug-in pointwise but still trail 1/N (0.865). The fair conclusion is therefore narrower:
+the pre-registered *adaptive conformal* architecture fails, its learned radius is constant,
+and this sample does not show DFL beating a well-trained plug-in—let alone 1/N.
 
 A second counter-case is that any DFL advantage is a single-path artifact or comes from
-higher risk/turnover that the common cap does not neutralize. Counter-metrics, matched
-turnover, subperiod robustness, and the paired bootstrap address this; none substitutes
-for a survivor-bias-free, multi-market replication.
+higher risk/turnover that the common cap does not neutralize. Counter-metrics, common
+turnover cap, subperiod robustness, and the paired bootstrap address this; none substitutes
+for seed replication and a survivor-bias-free, multi-market replication.
 
 ## 6. Uncertainty and limitations
 
@@ -281,16 +316,33 @@ for a survivor-bias-free, multi-market replication.
 - **One path, 94 months.** Bootstrap intervals assume approximate stationarity. Regime
   shift (2019–2026 includes COVID, 2022 drawdown, and a 2023–2025 mega-cap rally) limits
   external validity.
-- **Conformal exchangeability.** Calibration 2016–2018 and test 2019–2026 are not
-  exchangeable under regime shift. Coverage is marginal over the test path, not
-  conditional on every state. The factor-projected set covers only five systematic
-  directions; full-space coverage under the factor radius is reported and not claimed.
-- **Partial ambiguity / DRO collapse.** Full-dimensional conformal DRO is expected to be
-  conservative. The factor projection mitigates but may discard economically relevant
-  idiosyncratic error directions.
+- **Weak plug-in comparator.** Training-tail early stopping selected epoch 1, so the
+  pre-registered MSE net is effectively at initialization; the DFL-deterministic edge is
+  against a weak comparator. Exploratory ridge (Sharpe 0.661) and 400-epoch MSE (0.773)
+  plug-ins beat it pointwise but still trail 1/N (0.865).
+- **Disclosed test-set peek in A1.** A ridge feature-alignment diagnostic inspected test
+  R² (≈0.04%) before the early-stopping amendment. It was not a strategy metric and did not
+  select the final model, but it means “no test metric was read” is too strong; the peek is
+  disclosed in the contract and this brief, and lowers confidence.
+- **Conformal target and exchangeability.** Calibration 2016–2018 and test 2019–2026 are
+  not exchangeable under regime shift. The conformal set covers the projected
+  realized-return residual, not the conditional mean, and realized-return noise dominates
+  that residual. Coverage is marginal over the test path, not conditional on every state.
+  The factor-projected set covers only five systematic directions; full-space coverage
+  under the factor radius is reported and not claimed. The learned radius is constant at
+  initialization, so the adaptive method is not actually tested.
+- **Boundary labels and embargo.** The last training label (Jan-2016 return) is realized at
+  the first calibration decision date, and the last calibration label (Jan-2019 return) at
+  the first test decision date. Each is known at that decision date, so this is not
+  look-ahead into the test return window, but there is no embargo between split boundary
+  labels and the next split's features.
+- **Partial ambiguity / DRO collapse.** Full-dimensional conformal robust MVO did not
+  collapse to 1/N in this sample (effective N 14.4, Sharpe 0.671, below 1/N); it is
+  conservative relative to plug-in but not the pathological equal-weight collapse.
 - **Proxy for true μ.** Conformal residuals and optimism gaps use realized next-month
   demeaned returns as a noisy proxy for the conditional mean. Oracle-μ regret uses
-  look-ahead returns and is an optimistic bound on ex-ante regret.
+  look-ahead returns and is an optimistic bound on ex-ante regret. The synthetic curse
+  diagnostic uses an assumed forecast dispersion (0.2× return), not the fitted one.
 - **Cost and cap.** 10 bps linear cost, no market impact or capacity; the 0.30 L1 cap is
   a design choice and is not varied in the main run. Subperiod robustness is post hoc.
 - **Implied differentiation.** Active-set degeneracy and SCS fallback (in the installed
@@ -315,8 +367,10 @@ any capital allocation.
 AI materially shaped: selection of the 50-name Yahoo Finance survivor universe;
 factor-projected ambiguity as the headline (full ellipsoid as diagnostic); fixed
 chronological splits; realized-net-utility loss instead of SPO+; common turnover cap;
-and the two pre-registration amendments documented above. The static reviewer caught the
-layer risk/ambiguity bug before test inspection. Full record:
+and the three pre-registration amendments documented above, including the A1 ridge
+diagnostic that inspected test R² before the early-stopping amendment. The static reviewer
+caught the layer risk/ambiguity bug before test inspection; the independent red-team review
+downgraded the “adaptive” and deterministic-DFL claims. Full record:
 `reports/ai_decision_record.md`.
 
 ## 9. Next action and stop condition

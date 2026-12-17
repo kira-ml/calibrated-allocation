@@ -46,5 +46,15 @@ by that run; final report/artifact commit follows.
 
 **GitHub:** https://github.com/kira-ml/calibrated-allocation (private), branch `main`.
 
-**Next action:** none for this run. Extension requires survivor-free point-in-time data
-(CRSP/WRDS) and stronger forecast-signal universe; do not tune further on this test set.
+**Independent verification and red-team:** verifier PASS (25 tests, strict JSON, artifact
+consistency, weights constraints, Sharpe recomputation). Independent red-team verdict PASS
+for REJECT but required downgrades: adaptive radius constant at initialization; DFL-det
+edge exploratory/multiplicity-fragile and against an effectively untrained plug-in;
+conformal coverage is for realized-return residual, not conditional mean; A1 included a
+disclosed test-set ridge R² peek (0.04%, not 0.4%); synthetic DGP illustrative, not
+calibrated. All edits applied in the final report commit. Confidence lowered to
+low-to-moderate.
+
+**Next action:** none for this run. Extension requires a competent trained plug-in,
+training-seed replication, and survivor-free point-in-time data (CRSP/WRDS); do not tune
+further on this test set.

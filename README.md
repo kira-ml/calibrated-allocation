@@ -45,9 +45,10 @@ past daily returns ──► Ledoit–Wolf Σ_t ──► factor projection P_k 
 - **Training loss:** MSE for the plug-in baseline (early-stopped on the last 24 months of
   the training window); realized net utility through the layer for DFL deterministic and
   DFL adaptive. No test-set tuning.
-- **Turnover matching:** every strategy faces the same 0.30 L1 turnover cap and pays 10 bps
-  per unit traded; MVO-type strategies include the cost in the objective, tracking
-  baselines are projected onto the constraints.
+- **Common turnover cap (not ex-post matched):** every strategy faces the same 0.30 L1
+  turnover cap and pays 10 bps per unit traded; MVO-type strategies include the cost in the
+  objective, tracking baselines are projected onto the constraints. Realized one-way
+  turnover still differs (0.025–0.148).
 - **Baselines:** 1/N; minimum variance with Ledoit–Wolf linear, Ledoit–Wolf analytical
   nonlinear, and RMT/Marchenko–Pastur-cleaned covariance; HRP; HERC; Black–Litterman;
   Michaud resampling (20 draws); plug-in MVO; fixed robust MVO with full and factor conformal sets.

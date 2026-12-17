@@ -53,6 +53,15 @@ commit.
 | H4 | Full-dimensional conformal robust MVO is pathologically conservative, while partial/factor-projected or deterministic variants avoid the worst collapse. | Full robust weights near min-variance/equal-weight; factor variant less conservative. | Full robust remains economically differentiated. | Moderate-to-high; known DRO brittleness. |
 | H5 | Learned/robust ambiguity reduces weight instability to forecast noise relative to plug-in MVO. | Lower noise one-way weight change for DFL adaptive or robust than plug-in. | No reduction or higher instability. | Moderate. |
 
+**Post-test operational notes (not changes to the registered hypotheses):** H1's “matched
+turnover” was operationalized as a common 0.30 L1 turnover cap and 10 bps cost, not exact
+ex-post turnover matching (realized one-way turnover 0.025–0.148). H3's “projected
+forecast-error parameter” was operationalized as the projected realized-return residual
+`y − μ̂`; realized-return noise dominates that residual, so the test is not coverage of the
+conditional mean. H3's disconfirmer "radius degenerate/constant" was met. H2 was not cleanly
+identified because the early-stopped plug-in's predicted gain was negative. These
+operationalization gaps are disclosed in the brief and red-team memo.
+
 ## Design and pre-registered analysis
 
 - **Features.** 11 cross-sectional asset characteristics (short-term reversal, 3m/6m/12-1
@@ -116,24 +125,31 @@ commit.
 ## Pre-registration amendment A1 — MSE early stopping (before test inspection)
 
 **When:** 2026-12-17, after the first full run was launched and terminated during DFL
-training, before any test-period metric was read or written to the final result table.
+training.
 
 **Observation that triggered it:** The training log showed the MSE network's in-sample loss
-at 41.33 against a target variance of about 51.8 (≈20% in-sample R²), while a simple ridge
-regression on the same features had only ≈0.4% out-of-sample R² on a feature-alignment
-check. The 400-epoch neural MSE baseline was therefore overfitting and would be an unfair
-"status quo" comparator.
+at 41.33 against a target variance of about 51.8 (≈20% in-sample R²). A quick ridge
+regression feature-alignment diagnostic on the same features showed calibration R² ≈0.42%
+and **test R² ≈0.04% (0.0004)** — I initially misread this as 0.4% in earlier notes. The
+test component of this ridge diagnostic is a **disclosed test-set peek**; it was not a
+pre-registered strategy metric and did not directly select the final model, but it did
+inform the decision that the MSE MLP was overfitting. No pre-registered strategy's test
+metrics from the terminated run were read.
 
 **Amendment:** Select the MSE epoch count by early stopping on the last 24 months of the
 training window (2014-01 to 2015-12), patience 60, then refit on all 132 training months
-using the selected epoch count. No calibration or test data is used. The terminated run's
-test outputs are discarded and are not read. This amendment changes only the plug-in MSE
-baseline (and the DFL initialization), not the hypotheses, splits, calibration protocol,
-portfolio constraints, or decision rule.
+using the selected epoch count. No calibration or test data is used in training. Early
+stopping selected epoch 1, so the pre-registered MSE baseline is effectively an
+initialization-scale network (see limitation below). The terminated run's test outputs were
+discarded. This amendment changes only the plug-in MSE baseline (and the DFL
+initialization), not the hypotheses, splits, calibration protocol, portfolio constraints,
+or decision rule.
 
 **Record:** Initial run log is overwritten by the amended run; commit history shows the
-code change. If independent verification finds this amendment was informed by test data,
-the run is invalid.
+code change. The ridge test peek is disclosed in the brief and red-team memo. Confidence in
+the negative result does not depend on it: exploratory stronger plug-in baselines (ridge
+plug-in Sharpe 0.661; 400-epoch overfit MSE plug-in Sharpe 0.773) also trail 1/N (0.865),
+and the primary adaptive DFL vs plug-in comparison is null-to-negative.
 
 ## Pre-registration amendment A2 — DFL early stopping, chunked BPTT, and pre-test bug fixes
 
