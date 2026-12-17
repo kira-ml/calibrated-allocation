@@ -23,8 +23,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Run the flagship calibrated-allocation workflow"
     )
-    parser.add_argument("--profile", choices=["v1", "v2"], default="v2")
-    parser.add_argument("--output", default="artifacts/v2")
+    parser.add_argument("--profile", choices=["v1", "v2", "v3"], default="v3")
+    parser.add_argument("--output", default="artifacts/v3")
     parser.add_argument("--seeds", type=int, default=3)
     parser.add_argument(
         "--quick", action="store_true", help="Fast smoke run; not for research claims"
@@ -58,7 +58,7 @@ def main() -> int:
         "--profile",
         args.profile,
     ]
-    if args.profile == "v2":
+    if args.profile in ("v2", "v3"):
         cmd += ["--output", args.output, "--seeds", str(args.seeds)]
     if args.quick:
         cmd.append("--quick")
@@ -67,7 +67,7 @@ def main() -> int:
         return rc
 
     out = C.ROOT / args.output if not os.path.isabs(args.output) else args.output
-    if args.profile == "v2":
+    if args.profile in ("v2", "v3"):
         rc = subprocess.run(
             [
                 sys.executable,

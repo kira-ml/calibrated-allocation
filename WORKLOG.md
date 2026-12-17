@@ -1,5 +1,35 @@
 # Worklog
 
+## 2026-12-18 — Session 4: Research-grade v0.3 upgrade
+
+**Goal:** deepen mathematical/statistical rigor and quant-finance reliability beyond v0.2
+without overwriting v1 confirmatory or v2 development artifacts.
+
+**Implemented:**
+- Statistical factor covariance (PCA top-k + diagonal residual), effective-rank diagnostics,
+  factor-risk strategies `minvar_factor`, `mvo_ridge_factor`.
+- Shift-aware conformal: exponentially weighted CQR (`dfl_adaptive_weighted`) and causal
+  online ACI (`dfl_adaptive_aci`).
+- Probabilistic Sharpe Ratio and Deflated Sharpe Ratio (Bailey–López de Prado) for 20
+  v3 strategies.
+- Solver hardening: OSQP-first QP, Clarabel/SCS hierarchy, feasibility validation with
+  final fallback.
+- `v3.py` 20-strategy, 3-seed development profile, automatic report/manifest; CLI default
+  now v3; `run_all.py` default v3; CI Ubuntu/Windows smoke now v3.
+- 36 tests (4 new v3 quant tests); version 0.3.0; CHANGELOG/README/CITATION updates.
+
+**Full 3-seed v3 run (exit 0, 2250 s):** seed-averaged Sharpe: 1/N 0.865, Michaud 0.861,
+HERC 0.816, HRP 0.763, robust full 0.670, ridge+factor 0.635, ridge 0.631, minvar+factor
+0.620, DFL deterministic 0.620, DFL adaptive+ACI 0.611, DFL adaptive pooled 0.609, plug-in
+0.607. Online ACI improved factor coverage mean 0.830→0.911 (seeds 0.702/0.904/0.883 pooled
+vs 0.798/0.968/0.968 ACI) causally; weighted CQR equaled pooled; Mondrian mean 0.848. No
+Holm-significant DFL contrast; PSR/DSR top for Michaud/1/N. Full report:
+`artifacts/v3/report.md`; summary: `reports/v3_development_summary.md`.
+
+**Notes:** solver hierarchy reordered to Clarabel primary with OSQP QP fallback for speed;
+v3 manifest 13 outputs verified; full run provenance dirty on a619a81 (recorded in manifest).
+**Next:** final tests/CLI/validate, commit/push/tag/release v0.3.0. v3 exploratory only.
+
 ## 2026-12-17 — Session 3: Flagship v0.2 upgrade
 
 **Goal:** elevate the initial research prototype to a modular, production-grade flagship

@@ -16,20 +16,81 @@ from cvxpylayers.torch import CvxpyLayer
 from .config import PortfolioConfig
 
 
-def _solve(prob: cp.Problem) -> None:
-    try:
-        prob.solve(
-            solver=cp.CLARABEL,
-            max_iter=300,
-            tol_gap_abs=1e-8,
-            tol_gap_rel=1e-8,
-            tol_feas=1e-8,
-            verbose=False,
+def _solve(prob: cp.Problem, qp: bool = False) -> None:
+    """Solve with a deterministic solver hierarchy and a final feasibility fallback."""
+    attempts: list[tuple[str, dict]] = [
+        (
+            cp.CLARABEL,
+            {
+                "max_iter": 500,
+                "tol_gap_abs": 1e-9,
+                "tol_gap_rel": 1e-9,
+                "tol_feas": 1e-9,
+            },
+        ),
+    ]
+    if qp:
+        attempts.append(
+            (
+                cp.OSQP,
+                {
+                    "eps_abs": 1e-8,
+                    "eps_rel": 1e-8,
+                    "max_iter": 10000,
+                    "polishing": True,
+                },
+            )
         )
-    except cp.error.SolverError:
-        prob.solve(solver=cp.SCS, eps=1e-6, max_iters=30000, verbose=False)
-    if prob.status not in ("optimal", "optimal_inaccurate"):
-        raise RuntimeError(f"CVXPY solve failed with status {prob.status}")
+    attempts.append((cp.SCS, {"eps": 1e-7, "max_iters": 50000}))
+    last_status = None
+    for solver, options in attempts:
+        try:
+            prob.solve(solver=solver, verbose=False, **options)
+            last_status = prob.status
+            if prob.status in ("optimal", "optimal_inaccurate"):
+                return
+        except cp.error.SolverError:
+            continue
+    raise RuntimeError(
+        f"CVXPY solve failed across solver hierarchy (last status {last_status})"
+    )
+
+
+def _feasible(
+    w: np.ndarray,
+    cfg: PortfolioConfig,
+    w_prev: np.ndarray,
+    cap: float,
+    tol: float = 2e-4,
+) -> bool:
+    if w is None or w.shape != w_prev.shape or not np.isfinite(w).all():
+        return False
+    return bool(
+        abs(float(w.sum()) - 1.0) <= tol
+        and float(w.min()) >= cfg.min_weight - tol
+        and float(w.max()) <= cfg.max_weight + tol
+        and float(np.abs(w - w_prev).sum()) <= cap + tol
+    )
+
+
+def _solve_and_get(
+    prob: cp.Problem,
+    w: cp.Variable,
+    cfg: PortfolioConfig,
+    w_prev: np.ndarray,
+    cap: float,
+    qp: bool,
+) -> np.ndarray:
+    _solve(prob, qp=qp)
+    value = np.asarray(w.value, dtype=float)
+    if _feasible(value, cfg, w_prev, cap):
+        return value
+    # One final higher-accuracy cone fallback.
+    prob.solve(solver=cp.SCS, eps=1e-8, max_iters=80000, verbose=False)
+    value = np.asarray(w.value, dtype=float)
+    if not _feasible(value, cfg, w_prev, cap):
+        raise RuntimeError("portfolio solution failed feasibility validation")
+    return value
 
 
 def solve_mvo(
@@ -74,8 +135,7 @@ def solve_mvo(
         constraints.append(cp.SOC(t, L.T @ w))
         objective += robust_radius * t
     prob = cp.Problem(cp.Minimize(objective), constraints)
-    _solve(prob)
-    return np.asarray(w.value, dtype=float)
+    return _solve_and_get(prob, w, cfg, w_prev, cap, qp=(robust_radius == 0.0))
 
 
 def solve_min_variance(
@@ -115,8 +175,7 @@ def solve_tracking(
     ]
     objective = 0.5 * tracking_scale * cp.sum_squares(w - target)
     prob = cp.Problem(cp.Minimize(objective), constraints)
-    _solve(prob)
-    return np.asarray(w.value, dtype=float)
+    return _solve_and_get(prob, w, cfg, w_prev, cfg.turnover_cap, qp=True)
 
 
 @lru_cache(maxsize=4)

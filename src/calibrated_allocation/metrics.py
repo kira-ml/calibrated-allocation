@@ -128,3 +128,80 @@ def one_sided_t_stat(x: np.ndarray) -> float:
     x = np.asarray(x, dtype=float)
     sd = x.std(ddof=1)
     return float(x.mean() / (sd / np.sqrt(len(x)))) if sd > 1e-12 else float("nan")
+
+
+def probabilistic_sharpe_ratio(
+    excess_returns_pct: np.ndarray,
+    benchmark_annual_sharpe: float = 0.0,
+    periods_per_year: float = 12.0,
+) -> float:
+    """Probability that true Sharpe exceeds a benchmark (Bailey & López de Prado).
+
+    Uses per-period returns; higher moments are the sample skewness and raw
+    kurtosis. The benchmark is supplied annualized and converted to per-period.
+    """
+    from scipy.stats import norm
+
+    r = np.asarray(excess_returns_pct, dtype=float)
+    T = len(r)
+    if T < 3:
+        return float("nan")
+    sd = r.std(ddof=1)
+    if sd <= 1e-12:
+        return float("nan")
+    sr = float(r.mean() / sd)  # per-period
+    z = (r - r.mean()) / sd
+    skew = float(np.mean(z**3))
+    kurt = float(np.mean(z**4))  # raw fourth standardized moment
+    bench = float(benchmark_annual_sharpe) / float(np.sqrt(periods_per_year))
+    denom_sq = 1.0 - skew * sr + ((kurt - 1.0) / 4.0) * sr * sr
+    if denom_sq <= 1e-12:
+        return float("nan")
+    z_stat = (sr - bench) * np.sqrt(T - 1.0) / np.sqrt(denom_sq)
+    return float(norm.cdf(z_stat))
+
+
+def deflated_sharpe_ratio(
+    excess_returns_pct: np.ndarray,
+    trial_sharpes_annual: np.ndarray,
+    periods_per_year: float = 12.0,
+) -> dict:
+    """Deflated Sharpe ratio under multiple trials (Bailey & López de Prado).
+
+    Expected maximum annualized Sharpe under the null uses the cross-trial
+    variance of annualized Sharpe estimates and the Euler-Mascheroni constant.
+    """
+    from scipy.stats import norm
+
+    trials = np.asarray(trial_sharpes_annual, dtype=float)
+    trials = trials[np.isfinite(trials)]
+    n = len(trials)
+    psr0 = probabilistic_sharpe_ratio(excess_returns_pct, 0.0, periods_per_year)
+    if n == 0:
+        return {
+            "psr": psr0,
+            "dsr": psr0,
+            "n_trials": 0,
+            "sr0_annual": 0.0,
+            "trial_sr_variance": 0.0,
+        }
+    gamma = 0.5772156649015329
+    var_sr = float(np.var(trials, ddof=1)) if n > 1 else 0.0
+    if n > 1 and var_sr > 0:
+        sr0_ann = float(
+            np.sqrt(var_sr)
+            * (
+                (1.0 - gamma) * norm.ppf(1.0 - 1.0 / n)
+                + gamma * norm.ppf(1.0 - 1.0 / (n * np.e))
+            )
+        )
+    else:
+        sr0_ann = 0.0
+    dsr = probabilistic_sharpe_ratio(excess_returns_pct, sr0_ann, periods_per_year)
+    return {
+        "psr": float(psr0),
+        "dsr": float(dsr),
+        "n_trials": int(n),
+        "sr0_annual": float(sr0_ann),
+        "trial_sr_variance": var_sr,
+    }

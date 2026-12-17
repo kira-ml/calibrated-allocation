@@ -40,8 +40,8 @@ jobs:
       - name: Run test suite
         run: python -m pytest -q
 
-      - name: Quick v2 smoke run (Ubuntu only)
+      - name: Quick v3 smoke run (Ubuntu only)
         if: matrix.os == 'ubuntu-latest'
         run: |
-          python -m calibrated_allocation run --profile v2 --output "$RUNNER_TEMP/v2_ci" --seeds 1 --quick --quiet
-          python -m calibrated_allocation validate --artifacts "$RUNNER_TEMP/v2_ci"
+          python -m calibrated_allocation run --profile v3 --output "$RUNNER_TEMP/v3_ci" --seeds 1 --quick --quiet
+          python -m calibrated_allocation validate --artifacts "$RUNNER_TEMP/v3_ci"

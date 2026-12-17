@@ -306,3 +306,204 @@ def write_v2_report(
     text = "\n".join(lines) + "\n"
     (output_dir / "report.md").write_text(text, encoding="utf-8")
     return output_dir / "report.md"
+
+
+def write_v3_report(
+    output_dir: Path,
+    results: dict,
+    perf_summary: pd.DataFrame,
+    avg_perf: pd.DataFrame,
+    boot: dict,
+    cost_df: pd.DataFrame,
+    sub_df: pd.DataFrame,
+    calib_records: list[dict],
+    mt_df: pd.DataFrame,
+) -> Path:
+    output_dir = Path(output_dir)
+    lines: list[str] = []
+    lines.append("# Calibrated Allocation v3 — Research-Grade Development Report\n")
+    lines.append(
+        "**Label:** exploratory/development suite on the same frozen 50-stock panel and "
+        "2019–2026 test path previously used by v1/v2. This is **not** a fresh confirmatory "
+        "holdout and does not replace the pre-registered v1 REJECT verdict.\n"
+    )
+    lines.append(
+        f"- **Seeds:** {', '.join(str(s) for s in results['meta']['seeds'])}\n"
+        f"- **Test months:** {results['meta']['n_test_months']}\n"
+        f"- **Runtime:** {_f(results.get('runtime_seconds'), 1)} s\n"
+        f"- **Git state:** `{results['meta'].get('git_commit', 'unknown')}`\n"
+        f"- **Generated:** {results['meta']['run_date']}\n"
+    )
+    lines.append("## What v3 adds to v0.2\n")
+    lines.append(
+        "- Statistical factor covariance: top-k PCA systematic component plus diagonal residual.\n"
+        "- New risk-model strategies: `minvar_factor`, `mvo_ridge_factor`.\n"
+        "- Weighted conformal CQR (exponential age weights) and causal online ACI radius updates.\n"
+        "- Probabilistic Sharpe Ratio (PSR) and Deflated Sharpe Ratio (DSR) with trial-count deflation.\n"
+        "- Solver hierarchy: Clarabel primary, OSQP QP fallback, SCS final fallback, plus primal feasibility validation.\n"
+        "- 20 strategies, 3 model seeds, Holm-adjusted contrasts, cost/subperiod sensitivity, manifest.\n"
+    )
+    fr = results.get("factor_risk", {})
+    lines.append("## Factor risk model\n")
+    lines.append(
+        f"Top-k factors **{fr.get('k')}**; mean effective rank {_f(fr.get('mean_effective_rank_original'), 2)} "
+        f"→ {_f(fr.get('mean_effective_rank_factor'), 2)} (1 = one factor, N = isotropic). "
+        f"Ridge alpha: **{results.get('ridge', {}).get('alpha')}**; tail validation MSE "
+        f"**{_f(results.get('ridge', {}).get('val_mse'), 3)}**.\n"
+    )
+    lines.append("## Seed-averaged performance (20 strategies, 10 bps, common cap)\n")
+    show = avg_perf.sort_values("sharpe", ascending=False).copy()
+    for c in (
+        "sharpe",
+        "ann_geometric_return_pct",
+        "ann_vol_pct",
+        "max_drawdown_pct",
+        "cvar_5pct_month",
+        "avg_one_way_turnover",
+    ):
+        if c in show.columns:
+            show[c] = show[c].map(
+                lambda x, d=(3 if c in ("sharpe", "avg_one_way_turnover") else 2): _f(
+                    x, d
+                )
+            )
+    lines.append(
+        _md_table(
+            show,
+            [
+                "strategy",
+                "sharpe",
+                "ann_geometric_return_pct",
+                "ann_vol_pct",
+                "max_drawdown_pct",
+                "cvar_5pct_month",
+                "avg_one_way_turnover",
+            ],
+            [
+                "Strategy",
+                "Sharpe",
+                "Ann. geo %",
+                "Vol %",
+                "Max DD %",
+                "CVaR 5%",
+                "1-way TO",
+            ],
+        )
+    )
+    lines.append("")
+    lines.append("## Multiple-testing-aware Sharpe inference\n")
+    mt_show = mt_df.sort_values("dsr", ascending=False).copy()
+    for c, d in (("psr", 3), ("dsr", 3), ("sr0_annual", 3), ("trial_sr_variance", 4)):
+        mt_show[c] = mt_show[c].map(lambda x, d=d: _f(x, d))
+    lines.append(
+        _md_table(
+            mt_show,
+            ["strategy", "psr", "dsr", "sr0_annual", "n_trials"],
+            ["Strategy", "PSR", "DSR", "SR0 annual", "Trials"],
+        )
+    )
+    lines.append("")
+    lines.append("## Paired block bootstrap + Holm (seed-averaged returns)\n")
+    rows = []
+    for name, b in boot.items():
+        rows.append(
+            {
+                "Contrast": name,
+                "ΔSharpe": _f(b["delta_sharpe"]),
+                "95% CI": f"[{_f(b['delta_sharpe_ci95'][0])}, {_f(b['delta_sharpe_ci95'][1])}]",
+                "Δ ret %/yr": _f(b["delta_ann_excess_return_pct"], 2),
+                "p raw": _f(b.get("p_raw"), 4),
+                "p Holm": _f(b.get("p_holm"), 4),
+                "Holm<.05": str(b.get("holm_significant_05")),
+            }
+        )
+    lines.append(
+        _md_table(
+            pd.DataFrame(rows),
+            [
+                "Contrast",
+                "ΔSharpe",
+                "95% CI",
+                "Δ ret %/yr",
+                "p raw",
+                "p Holm",
+                "Holm<.05",
+            ],
+        )
+    )
+    lines.append("")
+    lines.append("## Shift-aware conformal calibration\n")
+    crows = []
+    for c in calib_records:
+        crows.append(
+            {
+                "seed": c["seed"],
+                "pooled": _f(c["factor_coverage"]),
+                "Mondrian": _f(c["mondrian_coverage"]),
+                "weighted": _f(c["weighted_coverage"]),
+                "online ACI": _f(c["aci_coverage"]),
+                "full score": _f(c["full_score_coverage"]),
+                "raw CV": _f(c["raw_radius_cv_test"], 3),
+                "ACI q init→final": f"{_f(c['aci_q_init'], 2)}→{_f(c['aci_q_final'], 2)}",
+            }
+        )
+    lines.append(_md_table(pd.DataFrame(crows), list(pd.DataFrame(crows).columns)))
+    lines.append("")
+    lines.append("## Robustness: cost and subperiod (seed-averaged)\n")
+    key_cost = cost_df[
+        cost_df["strategy"].isin(
+            [
+                "dfl_adaptive_calibrated",
+                "dfl_adaptive_weighted",
+                "dfl_adaptive_aci",
+                "mvo_ridge_plugin",
+                "mvo_ridge_factor",
+                "mvo_plugin",
+                "equal_weight",
+            ]
+        )
+    ]
+    if len(key_cost):
+        lines.append(
+            "```text\n"
+            + key_cost.pivot_table(
+                index="strategy", columns="cost_bps", values="sharpe"
+            )
+            .round(3)
+            .to_string()
+            + "\n```\n"
+        )
+    key_sub = sub_df[
+        sub_df["strategy"].isin(
+            [
+                "dfl_adaptive_calibrated",
+                "dfl_adaptive_aci",
+                "mvo_ridge_plugin",
+                "mvo_ridge_factor",
+                "equal_weight",
+            ]
+        )
+    ]
+    if len(key_sub):
+        lines.append(
+            "```text\n"
+            + key_sub.pivot_table(index="window", columns="strategy", values="sharpe")
+            .round(3)
+            .to_string()
+            + "\n```\n"
+        )
+    lines.append("## Interpretation and limits\n")
+    lines.append(
+        "- v3 is a **development suite on the v1 test path**; no result here is a fresh confirmatory claim.\n"
+        "- PSR/DSR are computed from seed-averaged returns with trial count equal to the declared 20-strategy v3 family; they are descriptive, not a substitute for a holdout.\n"
+        "- Factor covariance uses top-k spectral systematic risk plus diagonal residual; it is a statistical factor model, not a fundamental risk model.\n"
+        "- Weighted CQR and online ACI are shift-aware diagnostics; online ACI uses only past realized residuals at each decision date, but has no finite-sample guarantee under arbitrary shift.\n"
+        "- Coverage remains for projected realized-return residuals, not conditional means or full 50-d parameters.\n"
+        "- Costs are linear and weights are fixed between rebalances; no market impact/capacity model is included.\n"
+    )
+    lines.append(
+        "## Files\n`results.json`, `environment.json`, `manifest.json`, `performance_by_seed.csv`, `performance_summary.csv`, `performance_seed_averaged.csv`, `multiple_testing.csv`, `bootstrap_holm.csv`, `cost_sensitivity.csv`, `subperiod_robustness.csv`, `monthly_returns_*.csv`, `weights.npz`.\n"
+    )
+    path = output_dir / "report.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

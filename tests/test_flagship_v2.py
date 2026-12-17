@@ -184,7 +184,7 @@ def test_ridge_forecaster_demeans_and_selects_alpha():
 def test_cli_info_and_validate(capsys):
     assert cli_main(["info"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["version"] == "0.2.0"
+    assert payload["version"] == "0.3.0"
     assert "environment" in payload
     assert cli_main(["validate"]) == 0
     out = json.loads(capsys.readouterr().out)

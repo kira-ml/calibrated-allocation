@@ -94,29 +94,38 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"v1 complete: {results['meta']['test_months']} test months")
         return 0
 
-    from .v2 import V2Config, run_v2_experiment
-
-    v2cfg = V2Config(
-        seeds=tuple(20261217 + i for i in range(max(1, int(args.seeds)))),
-        quick=bool(args.quick),
-        n_boot=80 if args.quick else 2000,
-    )
     expcfg = C.ExperimentConfig()
     if args.quick:
         model = dataclasses.replace(
             expcfg.model, dfl_epochs=2, dfl_patience=1, mse_epochs=10, mse_patience=5
         )
         expcfg = dataclasses.replace(expcfg, model=model, n_bootstrap=1, n_perturb=1)
-    results = run_v2_experiment(
-        output_dir=args.output or "artifacts/v2",
-        v2cfg=v2cfg,
+    seeds = tuple(20261217 + i for i in range(max(1, int(args.seeds))))
+    if args.profile == "v2":
+        from .v2 import V2Config, run_v2_experiment
+
+        out = args.output or "artifacts/v2"
+        results = run_v2_experiment(
+            output_dir=out,
+            v2cfg=V2Config(seeds=seeds, quick=bool(args.quick), n_boot=80 if args.quick else 2000),
+            expcfg=expcfg,
+            verbose=not args.quiet,
+        )
+        print(f"v2 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months")
+        print(f"Report: {Path(out) / 'report.md'}")
+        return 0
+
+    from .v3 import V3Config, run_v3_experiment
+
+    out = args.output or "artifacts/v3"
+    results = run_v3_experiment(
+        output_dir=out,
+        v3cfg=V3Config(seeds=seeds, quick=bool(args.quick), n_boot=80 if args.quick else 2000),
         expcfg=expcfg,
         verbose=not args.quiet,
     )
-    print(
-        f"v2 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months"
-    )
-    print(f"Report: {Path(args.output or 'artifacts/v2') / 'report.md'}")
+    print(f"v3 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months")
+    print(f"Report: {Path(out) / 'report.md'}")
     return 0
 
 
@@ -143,12 +152,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.set_defaults(func=_cmd_validate)
 
     p_run = sub.add_parser("run", help="Run the pipeline")
-    p_run.add_argument("--profile", choices=["v1", "v2"], default="v2")
+    p_run.add_argument("--profile", choices=["v1", "v2", "v3"], default="v3")
     p_run.add_argument(
-        "--output", default=None, help="Output directory (v2 default artifacts/v2)"
+        "--output", default=None, help="Output directory (v3 default artifacts/v3)"
     )
     p_run.add_argument(
-        "--seeds", type=int, default=3, help="v2 number of model seeds (default 3)"
+        "--seeds", type=int, default=3, help="number of model seeds for v2/v3 (default 3)"
     )
     p_run.add_argument(
         "--quick",

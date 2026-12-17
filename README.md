@@ -3,17 +3,18 @@
 ### Decision-Focused Learning with Differentiable Optimization for Portfolio Construction
 
 [![CI](https://github.com/kira-ml/calibrated-allocation/actions/workflows/ci.yml/badge.svg)](https://github.com/kira-ml/calibrated-allocation/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.2.0-0f2a43)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-0f2a43)](CHANGELOG.md)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-32%20passing-1b9e77)](#tests-and-verification)
+[![Tests](https://img.shields.io/badge/tests-36%20passing-1b9e77)](#tests-and-verification)
 [![CPU-only](https://img.shields.io/badge/compute-CPU--only-1f78b4)](#reproducibility)
 [![License: MIT](https://img.shields.io/badge/license-MIT-d95f02)](LICENSE)
 [![Reproducible research](https://img.shields.io/badge/research-reproducible-e7298a)](reports/research_brief.md)
 
-**Calibrated Allocation v0.2** is an open, CPU-reproducible research platform for a
-practical question in quantitative investing: *does training a return forecaster through a
-differentiable, cost-aware portfolio layer actually improve out-of-sample portfolios — or
-is the optimizer's curse better treated with simpler shrinkage and risk controls?*
+**Calibrated Allocation v0.3** is an open, CPU-reproducible quantitative research platform
+for a practical question in quantitative investing: *does training a return forecaster
+through a differentiable, cost-aware portfolio layer actually improve out-of-sample
+portfolios — or is the optimizer's curse better treated with simpler shrinkage and risk
+controls?*
 
 The repository contains the complete pipeline — point-in-time data engineering, covariance
 estimation, neural forecasting, a differentiable convex optimization layer, conformal
@@ -45,11 +46,34 @@ regime calibration, seed variance, Holm-adjusted contrasts, and automatic report
 [Red-team memo](reports/red_team_memo.md) ·
 [Research contract](reports/research_contract.md) ·
 [Changelog](CHANGELOG.md) ·
+[v3 development report](artifacts/v3/report.md) ?
 [v2 development report](artifacts/v2/report.md)
 
 ---
 
-## What's new in v0.2 (flagship development release)
+## What's new in v0.3 (research-grade development release)
+
+v0.1 remains the confirmatory study and its negative verdict is unchanged. v0.3 adds a
+research-grade **development profile** focused on mathematical and statistical reliability:
+
+| Upgrade | Mathematical / financial purpose | Where |
+|---|---|---|
+| **Statistical factor covariance** | Top-k PCA systematic risk plus diagonal residual; PSD, trace-preserving, reduces effective rank without discarding idiosyncratic variance | `covariance.factor_covariance`, `effective_rank` |
+| **Factor-risk strategies** | `minvar_factor` and `mvo_ridge_factor` compare a structured risk model against full covariance estimators | `v3.py` |
+| **Weighted conformal CQR** | Exponentially age-weighted calibration scores for recent-regime emphasis | `conformal.calibrate_weighted_adaptive_radius` |
+| **Online causal ACI** | Adaptive Conformal Inference updates the multiplier only after each realized residual; no look-ahead | `conformal.online_aci_radius` |
+| **Probabilistic & Deflated Sharpe** | Higher-moment PSR and trial-count DSR quantify Sharpe uncertainty and multiple-testing selection | `metrics.probabilistic_sharpe_ratio`, `deflated_sharpe_ratio` |
+| **Solver hardening** | Clarabel-primary hierarchy, OSQP QP fallback, SCS final fallback, post-solve primal feasibility validation | `portfolio._solve`, `_solve_and_get` |
+| **20-strategy v3 suite** | Adds factor-risk and shift-aware conformal strategies to the v2 suite; 3 seeds, Holm, costs, subperiods, PSR/DSR, manifest, auto-report | `v3.py`, `artifacts/v3/` |
+| **Tests** | 36 tests including factor covariance, weighted/online conformal causality, PSR/DSR, and solver validation | `tests/test_v3_quant.py` |
+
+> **Label:** v3, like v2, is **exploratory/development on the same 2019–2026 frozen test
+> path** already used by v1. It does not create a new confirmatory claim. v1 artifacts stay
+> frozen; v2 and v3 outputs live in `artifacts/v2/` and `artifacts/v3/`.
+
+---
+
+## What's new in v0.2 (previous development release)
 
 v0.1 remains the **confirmatory** pre-registered study and its negative verdict is
 unchanged. v0.2 is a major engineering and methodological upgrade that preserves v1
@@ -79,12 +103,14 @@ artifacts while adding a complete development profile:
 
 ## Contents
 
+- [What's new in v0.3 (research-grade development release)](#whats-new-in-v03-research-grade-development-release)
 - [What's new in v0.2 (flagship development release)](#whats-new-in-v02-flagship-development-release)
 - [Why this project exists](#why-this-project-exists)
 - [What you can do with it](#what-you-can-do-with-it)
 - [Architecture](#architecture)
 - [Headline results](#headline-results)
 - [v0.2 development results (exploratory, same test path)](#v02-development-results-exploratory-same-test-path)
+- [v0.3 research-grade development results (exploratory, same test path)](#v03-research-grade-development-results-exploratory-same-test-path)
 - [Method and experimental protocol](#method-and-experimental-protocol)
 - [Reproducibility](#reproducibility)
 - [Results and artifacts](#results-and-artifacts)
@@ -182,8 +208,11 @@ flowchart LR
     E --> F{"profile"}
     F -->|v1| G["run_experiment -> artifacts/ (confirmatory)"]
     F -->|v2| H["run_v2_experiment -> artifacts/v2/ (development)"]
+    F -->|v3| H3["run_v3_experiment -> artifacts/v3/ (research-grade development)"]
     H --> I["3 seeds + ridge + quantile radius + Mondrian + Holm + cost/subperiod"]
+    H3 --> I3["20 strategies + factor risk + weighted/ACI conformal + PSR/DSR + solver validation"]
     I --> J["report.md + manifest.json + environment.json"]
+    I3 --> J
     G --> K["validate artifacts + pytest"]
     J --> K
 ```
@@ -242,7 +271,7 @@ turnover cap (full table in [`reports/generated_tables.md`](reports/generated_ta
   [`artifacts/weight_sensitivity.png`](artifacts/weight_sensitivity.png).
 
 > **Verifier and red-team outcome.** The independent verifier passed all 25 v1 tests and
-> artifact-consistency checks (the v0.2 suite now has 32 tests). The independent red-team
+> artifact-consistency checks (the v0.2/v0.3 suite now has 36 tests). The independent red-team
 > confirmed the **REJECT** verdict while requiring the adaptive-radius, coverage-target,
 > weak-comparator, and test-peek caveats to be made explicit. See
 > [`reports/verification_record.md`](reports/verification_record.md) and
@@ -294,6 +323,47 @@ an honest negative methodological finding: making the radius state-dependent can
 state variation while making out-of-sample coverage worse under shift. The next
 confirmatory step is a pre-registered fresh universe or post-2026 holdout with blocked,
 online/weighted conformal calibration.
+
+### v0.3 research-grade development results (exploratory, same test path)
+
+Full report: [`artifacts/v3/report.md`](artifacts/v3/report.md);
+condensed summary: [`reports/v3_development_summary.md`](reports/v3_development_summary.md).
+**Exploratory development evidence on the v1 test path; v1 REJECT remains the confirmatory verdict.**
+
+| Seed-averaged strategy (3 seeds) | Sharpe | Ann. geo % | Max DD % | 1-way TO |
+|---|---:|---:|---:|---:|
+| 1/N | **0.865** | 17.42 | −22.45 | 0.028 |
+| Michaud | 0.861 | 18.63 | −29.65 | 0.148 |
+| HERC | 0.816 | 15.07 | −19.56 | 0.135 |
+| HRP | 0.763 | 13.40 | −18.65 | 0.126 |
+| Robust MVO, full | 0.670 | 11.50 | −17.94 | 0.095 |
+| **Ridge + factor covariance** | **0.635** | 12.20 | −19.51 | 0.147 |
+| Ridge + full covariance | 0.631 | 12.24 | −19.22 | 0.147 |
+| MinVar + factor covariance | 0.620 | 10.64 | −17.60 | 0.028 |
+| DFL deterministic | 0.620 | 10.74 | −17.66 | 0.032 |
+| **DFL adaptive + online ACI** | **0.611** | 10.87 | −21.19 | 0.107 |
+| DFL adaptive + weighted CQR | 0.609 | 10.84 | −21.03 | 0.104 |
+| DFL adaptive (pooled CQR) | 0.609 | 10.84 | −21.03 | 0.104 |
+| Plug-in MVO (MSE) | 0.607 | 10.56 | −17.80 | 0.032 |
+
+**Key v0.3 findings:**
+
+- **Online causal ACI materially repaired coverage.** Factor coverage across seeds was
+  pooled CQR **0.702 / 0.904 / 0.883** (mean 0.830) vs **online ACI 0.798 / 0.968 / 0.968**
+  (mean **0.911**, near 0.90 nominal). ACI updates only after each realized residual (no
+  look-ahead). Weighted CQR selected the same multiplier as pooled in this sample (mean
+  0.830); Mondrian mean was 0.848. Full-space coverage under the factor radius stayed ~1.1%.
+- **Factor covariance helped risk models modestly.** Mean effective rank fell 7.27 → 6.85;
+  ridge+factor Sharpe 0.635 vs ridge+full 0.631 (Δ +0.004, CI [−0.061, +0.082]); minvar+
+  factor 0.620 vs minvar LW 0.555 (Δ +0.065, CI [−0.021, +0.132]) — neither Holm-significant.
+- **No Holm-significant DFL advantage:** DFL adaptive vs plug-in +0.002 (CI [−0.165, +0.153],
+  Holm p=1.0); DFL deterministic vs plug-in +0.013 (CI [−0.003, +0.028], Holm p=1.0); DFL
+  ACI vs pooled adaptive +0.002 (CI [−0.011, +0.013], Holm p=1.0); DFL adaptive vs
+  ridge-factor −0.026 (CI [−0.287, +0.220]). 1/N remains top.
+- **PSR/DSR across the 20-strategy family:** top Michaud PSR/DSR 0.991/0.968, 1/N 0.990/0.967;
+  DFL adaptive variants ≈0.958/0.887. DSR does not overturn the ranking.
+- **Costs:** at 50 bps, Sharpe = 0.850 (1/N), 0.598 (DFL deterministic), 0.585 (plug-in),
+  0.546 (ridge-factor), 0.544 (ridge), 0.539 (DFL adaptive/ACI).
 
 ---
 
@@ -361,7 +431,7 @@ pytest -q
 **One-command flagship workflow (v2 development profile + validation + tests):**
 
 ```bash
-python scripts/run_all.py                    # default: 3 seeds, writes artifacts/v2/
+python scripts/run_all.py                    # default v3: 3 seeds, writes artifacts/v3/
 python scripts/run_all.py --quick            # fast smoke (~1-2 min), not for claims
 python scripts/run_all.py --refresh-data     # optional: re-download Yahoo data first
 python scripts/run_all.py --profile v1       # reproduces confirmatory artifacts/
@@ -373,25 +443,29 @@ python scripts/run_all.py --profile v1       # reproduces confirmatory artifacts
 calibrated-allocation info                   # version, git state, environment, config hash
 calibrated-allocation validate               # panel invariants
 calibrated-allocation validate --artifacts artifacts
-calibrated-allocation run --profile v2 --output artifacts/v2 --seeds 3
+calibrated-allocation run --profile v3 --output artifacts/v3 --seeds 3
 calibrated-allocation run --profile v1       # writes the pre-registered artifacts/
 ```
 
-**What v2 runs:** validates the panel, selects the ridge alpha on the training tail, then
-for each seed (default 3) trains MSE, DFL deterministic, and DFL adaptive with a
-quantile-pretrained radius head; calibrates pooled CQR and Mondrian regime radii; backtests
-16 strategies over 94 test months; aggregates seed mean/std/min/max; computes Holm-adjusted
-bootstrap contrasts, cost sensitivity (0–50 bps), subperiod robustness, SHA-256 manifest,
-and `artifacts/v2/report.md`. v1/confirmatory artifacts are never overwritten by v2.
+**What v3 runs (default):** everything in v2 plus statistical factor covariance and
+factor-risk strategies (`minvar_factor`, `mvo_ridge_factor`), weighted conformal CQR and
+causal online ACI (`dfl_adaptive_weighted`, `dfl_adaptive_aci`), probabilistic and deflated
+Sharpe ratios, and Clarabel-primary / OSQP / SCS solver hardening with primal feasibility validation. It backtests **20 strategies** over
+94 test months for 3 seeds, writes `artifacts/v3/report.md`, `multiple_testing.csv`, a
+13-file SHA-256 manifest, and all performance/sensitivity tables. v1/confirmatory and v2
+artifacts are never overwritten.
+
+**What v2 runs:** the earlier 16-strategy development suite (ridge plug-in, quantile radius,
+Mondrian, 3 seeds, Holm, cost/subperiod sensitivity) into `artifacts/v2/`.
 
 **Fast audit without retraining:**
 
 ```bash
-pytest -q                              # 32 tests: leakage, layer, conformal, v2 components, CLI, schema
+pytest -q                              # 36 tests: leakage, layer, conformal, v2/v3, CLI, schema
 python scripts/make_tables.py          # rebuild reports/generated_tables.md from v1 results.json
 python scripts/robustness.py           # post-hoc subperiod Sharpe table from saved returns
 python scripts/make_readme_assets.py   # rebuild assets/headline_results.png from saved artifacts
-python -m calibrated_allocation validate --artifacts artifacts/v2
+python -m calibrated_allocation validate --artifacts artifacts/v3
 ```
 
 **Exploratory post-hoc diagnostics** (not part of the confirmatory test; each uses saved
@@ -418,7 +492,7 @@ python scripts/download_data.py        # rebuilds data/raw/* and data/processed/
   A fresh virtual environment installed from the instructions above passed all 25 v1
   tests (Windows, Python 3.10; pip resolved `diffcp 1.1.8` with NumPy 1.26.4); the v0.2
   suite adds 7 tests for validation, diagnostics, quantile pre-training, ridge, Mondrian
-  calibration, manifest, and CLI (32 total).
+  calibration, manifest, and CLI; v0.3 adds factor covariance, weighted/online ACI, PSR/DSR, and solver validation (36 total).
 - **Deterministic seeds:** global seed `20261217`; v2 seeds are `20261217–20261219`;
   model seeds, Michaud resimulation keys, and bootstrap seeds are fixed in code.
 - **Recorded provenance:** v1 `artifacts/results.json` records git commit, run date, Python
@@ -449,6 +523,7 @@ python scripts/download_data.py        # rebuilds data/raw/* and data/processed/
 | [`reports/verification_record.md`](reports/verification_record.md) | Independent verifier evidence and PASS/notes |
 | [`reports/reproducibility_check.md`](reports/reproducibility_check.md) | Fresh-venv install and clean-copy end-to-end rerun with exact-match comparison |
 | [`reports/v2_development_summary.md`](reports/v2_development_summary.md) | Condensed exploratory v0.2 results, seed variance, calibration finding, limits |
+| [`reports/v3_development_summary.md`](reports/v3_development_summary.md) | Condensed exploratory v0.3 results: factor risk, ACI/weighted coverage, PSR/DSR, costs, limits |
 | [`reports/red_team_memo.md`](reports/red_team_memo.md) | Pre-mortem, static review findings, independent red-team review, residual objections |
 | [`reports/generated_tables.md`](reports/generated_tables.md) | Full performance, bootstrap, forecast-quality, coverage, regret, and instability tables |
 | [`artifacts/results.json`](artifacts/results.json) | Machine-readable results, config, conformal details, training history, diagnostics |
@@ -469,6 +544,12 @@ python scripts/download_data.py        # rebuilds data/raw/* and data/processed/
 | `artifacts/v2/cost_sensitivity.csv` | Sharpe/return/drawdown at 0/5/10/20/50 bps |
 | `artifacts/v2/subperiod_robustness.csv` | Subperiod/exclusion-window Sharpe and drawdowns |
 | `artifacts/v2/monthly_returns_*.csv`, `weights.npz` | Monthly per-seed/seed-averaged returns and saved weights |
+| [`artifacts/v3/report.md`](artifacts/v3/report.md) | Auto-generated v0.3 research-grade development report (20 strategies, 3 seeds, PSR/DSR, conformal variants) |
+| [`artifacts/v3/results.json`](artifacts/v3/results.json) | v3 metadata, factor-risk summary, seed records, calibration variants, PSR/DSR, Holm contrasts |
+| [`artifacts/v3/manifest.json`](artifacts/v3/manifest.json) | SHA-256 manifest over 13 v3 outputs, input hashes, environment, git state, runtime |
+| `artifacts/v3/performance_*.csv`, `multiple_testing.csv` | Per-seed/seed-averaged performance, summary stats, and PSR/DSR inference |
+| `artifacts/v3/bootstrap_holm.csv`, `cost_sensitivity.csv`, `subperiod_robustness.csv` | Multiplicity-adjusted and robustness tables |
+| `artifacts/v3/monthly_returns_*.csv`, `weights.npz` | v3 monthly returns and saved weights for all 20 strategies ? 3 seeds |
 | `assets/architecture.svg`, `assets/headline_results.png` | README diagrams generated from the implementation and committed artifacts |
 
 **Expected checks for an independent rerun:** `artifacts/performance.csv` should contain
@@ -507,6 +588,7 @@ calibrated-allocation/
 │   ├── metrics.py                  # performance, drawdown, bootstrap inference
 │   ├── experiment.py               # v1 orchestration, backtest, diagnostics, plots
 │   ├── v2.py                       # v0.2 development suite: seeds, ridge, Mondrian, sensitivity
+│   ├── v3.py                       # v0.3 development suite: factor risk, weighted/ACI conformal, PSR/DSR
 │   ├── diagnostics.py              # Holm, cost sensitivity, subperiods, seed summaries
 │   ├── validation.py               # panel/artifact invariants
 │   ├── provenance.py               # SHA-256 manifest, environment, git capture
@@ -581,7 +663,7 @@ Full audit trail: [research brief](reports/research_brief.md),
 pytest -q
 ```
 
-The **32 tests** cover:
+The **36 tests** cover:
 
 - portfolio constraints, turnover cap, drift-adjusted weights, and invalid-argument checks;
 - differentiable layer forward equality with CVXPY using **separate** full risk `R` and

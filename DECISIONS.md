@@ -92,3 +92,18 @@ near zero in v1), but test factor coverage fell to 0.702/0.904/0.883 across seed
 0.745/0.883/0.915). State dependence is not validated as a conditional-mean or robust
 out-of-sample uncertainty set; shift-aware/blocked/online conformal calibration is required
 next. Do not overstate adaptivity.
+## D7 ? v0.3 research-grade development profile (2026-12-18)
+
+**Decision:** add statistical factor covariance, factor-risk strategies, weighted and
+online-ACI conformal variants, PSR/DSR inference, and solver hardening as a separate v3
+profile on the same frozen panel/test path. Preserve v1 confirmatory and v2 artifacts.
+
+**Alternatives:** claim v3 upgrades as confirmatory; or leave v2 as the endpoint.
+
+**Consequence:** v3 is explicitly exploratory. Factor covariance is a spectral statistical
+model (not a fundamental risk model); weighted/ACI are shift diagnostics, not finite-sample
+guarantees; PSR/DSR use the declared 20-strategy trial family. A fresh universe or post-2026
+holdout remains required for new confirmatory claims.
+
+**Reversal:** pre-register fresh holdout with blocked/online conformal calibration and
+replicate before changing the v1 REJECT adoption decision.

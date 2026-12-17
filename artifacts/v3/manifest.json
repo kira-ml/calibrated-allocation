@@ -1,0 +1,226 @@
+{
+  "schema": "calibrated-allocation-manifest-v1",
+  "created_unix": 1797527993.3980095,
+  "created_iso": "2026-12-18T01:19:53",
+  "elapsed_seconds": 2250.5553867816925,
+  "git": {
+    "commit": "a619a81d114d5b993b589b1b86385daf395c713d",
+    "branch": "main",
+    "dirty": true,
+    "dirty_paths": [
+      "M .github/workflows/ci.yml",
+      " M CHANGELOG.md",
+      " M CITATION.cff",
+      " M DECISIONS.md",
+      " M README.md",
+      " M WORKLOG.md",
+      " M pyproject.toml",
+      " M scripts/run_all.py",
+      " M src/calibrated_allocation/__init__.py",
+      " M src/calibrated_allocation/cli.py",
+      " M src/calibrated_allocation/conformal.py",
+      " M src/calibrated_allocation/covariance.py",
+      " M src/calibrated_allocation/metrics.py",
+      " M src/calibrated_allocation/portfolio.py",
+      " M src/calibrated_allocation/reporting.py",
+      "?? artifacts/v3/",
+      "?? artifacts/v3_run.log",
+      "?? src/calibrated_allocation/v3.py",
+      "?? tests/test_v3_quant.py"
+    ]
+  },
+  "environment": {
+    "python": "3.10.0",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "machine": "AMD64",
+    "packages": {
+      "numpy": "1.26.4",
+      "pandas": "2.3.0",
+      "scipy": "1.15.3",
+      "scikit-learn": "1.7.2",
+      "torch": "2.14.1+cpu",
+      "cvxpy": "1.7.5",
+      "cvxpylayers": "0.1.9",
+      "clarabel": "0.11.1",
+      "osqp": "1.1.3",
+      "yfinance": "1.7.0",
+      "nonlinshrink": "0.7",
+      "matplotlib": "3.10.7",
+      "pytest": "9.1.1",
+      "threadpoolctl": "3.6.0"
+    }
+  },
+  "config": {
+    "profile": "v3-development",
+    "portfolio": {
+      "gamma": 0.05,
+      "cost_rate": 0.001,
+      "max_weight": 0.1,
+      "turnover_cap": 0.3,
+      "min_weight": 0.0
+    },
+    "model": {
+      "feature_dim": 11,
+      "state_dim": 7,
+      "hidden": 64,
+      "hidden2": 32,
+      "dropout": 0.1,
+      "weight_decay": 0.0001,
+      "seed": 20261217,
+      "mse_epochs": 400,
+      "mse_lr": 0.002,
+      "mse_val_months": 24,
+      "mse_patience": 60,
+      "dfl_epochs": 15,
+      "dfl_patience": 4,
+      "dfl_chunk_months": 24,
+      "dfl_lr": 0.0005,
+      "dfl_weight_decay": 0.0001,
+      "pinball_weight": 0.05,
+      "coverage_alpha": 0.1,
+      "ambiguity_factors": 5,
+      "batch_months": 0
+    },
+    "experiment": {
+      "portfolio": {
+        "gamma": 0.05,
+        "cost_rate": 0.001,
+        "max_weight": 0.1,
+        "turnover_cap": 0.3,
+        "min_weight": 0.0
+      },
+      "model": {
+        "feature_dim": 11,
+        "state_dim": 7,
+        "hidden": 64,
+        "hidden2": 32,
+        "dropout": 0.1,
+        "weight_decay": 0.0001,
+        "seed": 20261217,
+        "mse_epochs": 400,
+        "mse_lr": 0.002,
+        "mse_val_months": 24,
+        "mse_patience": 60,
+        "dfl_epochs": 15,
+        "dfl_patience": 4,
+        "dfl_chunk_months": 24,
+        "dfl_lr": 0.0005,
+        "dfl_weight_decay": 0.0001,
+        "pinball_weight": 0.05,
+        "coverage_alpha": 0.1,
+        "ambiguity_factors": 5,
+        "batch_months": 0
+      },
+      "n_bootstrap": 20,
+      "n_perturb": 5,
+      "perturbation_scale": 0.2,
+      "seed": 20261217
+    },
+    "v3": {
+      "seeds": [
+        20261217,
+        20261218,
+        20261219
+      ],
+      "scale_pretrain_epochs": 400,
+      "scale_lr": 0.003,
+      "scale_weight_decay": 0.01,
+      "ridge_alphas": [
+        0.1,
+        1.0,
+        10.0,
+        100.0,
+        1000.0
+      ],
+      "factor_k": 5,
+      "weighted_half_life_months": 18.0,
+      "aci_eta": 0.05,
+      "aci_q_min": 0.1,
+      "aci_q_max": 10.0,
+      "n_boot": 2000,
+      "cost_bps": [
+        0.0,
+        5.0,
+        10.0,
+        20.0,
+        50.0
+      ],
+      "mondrian_min_regime_calib": 5,
+      "quick": false
+    }
+  },
+  "config_hash": "ff2889be46dfa5c9d6ffcddbf11055a920223cd6ab2191daf0b23d758061d695",
+  "outputs": {
+    "bootstrap_holm.csv": {
+      "bytes": 980,
+      "sha256": "8f510d1beaf7515d49c32ca73c8b5023e09fd9b50fb7183bef917f91a0910b3d"
+    },
+    "cost_sensitivity.csv": {
+      "bytes": 10208,
+      "sha256": "eac5c7eb1ac9757203866e26c2caf2eba82cda03a2e5aa2b38e69c9928ddf3dc"
+    },
+    "environment.json": {
+      "bytes": 484,
+      "sha256": "8b159f97ec730acd6c69a45be2f1929e855e779fd962d77f13fda24cac671f55"
+    },
+    "monthly_returns_by_seed.csv": {
+      "bytes": 533620,
+      "sha256": "17e344c6fa6b71897f412d667b7d65a4aa6f5d99c44ec6f3f4dd47d466f7f842"
+    },
+    "monthly_returns_seed_averaged.csv": {
+      "bytes": 36975,
+      "sha256": "77a9d1f2acf0211fc1810ce3996cb5b3e518ef9877176cbf23b784a70a7a8c3d"
+    },
+    "multiple_testing.csv": {
+      "bytes": 2029,
+      "sha256": "472a07aba17eb9ef7c732aa7ce882606a5116e606565139854695d472d43cbc0"
+    },
+    "performance_by_seed.csv": {
+      "bytes": 10864,
+      "sha256": "c7160c360509c07affa54ce6ee42b546c9754360651499a63f8ab0a1e07194f2"
+    },
+    "performance_seed_averaged.csv": {
+      "bytes": 6760,
+      "sha256": "924898931123a9db1bbd37d118caff1d119e1b843b813f5f458959855783d867"
+    },
+    "performance_summary.csv": {
+      "bytes": 12168,
+      "sha256": "c5342dac350b58dccbbe9c90ba743ccbeee49762b0840adb493dd776dbbdeaee"
+    },
+    "report.md": {
+      "bytes": 8000,
+      "sha256": "59b8b992f0c2179efbe0b0aaf6432d8841e155cec4edf541f39df6e58b130337"
+    },
+    "results.json": {
+      "bytes": 30963,
+      "sha256": "cb55e0c0c4fa01f31a46d3861f1fd369f037f49686a47be2d3f87029fb316860"
+    },
+    "subperiod_robustness.csv": {
+      "bytes": 9338,
+      "sha256": "1f81a5f0e0a2065232eee4d5518c5ddb74f143a93945f85d550d5bafbd1f8102"
+    },
+    "weights.npz": {
+      "bytes": 4303103,
+      "sha256": "09f1da452327a7f56d079376a6b2e2f1f325349a1170d23b5fc38332990124df"
+    }
+  },
+  "inputs": {
+    "data/processed/panel.npz": {
+      "bytes": 10395476,
+      "sha256": "0cf0a74a8f0bee64b27e3d7d8e132a3f246bfa9fe1cc8fc3d066e6b4f5463c64"
+    },
+    "data/processed/panel_meta.json": {
+      "bytes": 1272,
+      "sha256": "a8bf1ab1346aa5d5b2c48e6e2f3ff31e6e7083d32bac0fb4314fa5773b9ebef5"
+    },
+    "data/raw/prices.csv": {
+      "bytes": 9719241,
+      "sha256": "46939d7fde4ba72f92bc0356749453524865a389e4fdc51ac31186d557c83539"
+    }
+  },
+  "extra": {
+    "profile": "v3-development",
+    "exploratory": true,
+    "report": "report.md"
+  }
+}

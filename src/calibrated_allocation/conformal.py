@@ -85,6 +85,101 @@ def calibrate_adaptive_radius(
     }
 
 
+def weighted_conformal_quantile(
+    scores: np.ndarray,
+    weights: np.ndarray,
+    alpha: float,
+) -> float:
+    """Weighted empirical quantile at level 1-alpha (higher-type, conservative)."""
+    s = np.asarray(scores, dtype=float)
+    w = np.asarray(weights, dtype=float)
+    if s.shape != w.shape or len(s) == 0:
+        raise ValueError("scores and weights must be nonempty arrays of equal length")
+    if np.any(w < 0) or w.sum() <= 0:
+        raise ValueError("weights must be nonnegative with positive sum")
+    order = np.argsort(s)
+    s_sorted = s[order]
+    w_sorted = w[order]
+    cdf = np.cumsum(w_sorted) / w_sorted.sum()
+    idx = int(np.searchsorted(cdf, 1.0 - alpha, side="left"))
+    idx = min(idx, len(s_sorted) - 1)
+    return float(s_sorted[idx])
+
+
+def calibrate_weighted_adaptive_radius(
+    mu_calib: np.ndarray,
+    raw_radius_calib: np.ndarray,
+    target_calib: np.ndarray,
+    Sigma_calib: np.ndarray,
+    n_factors: int | None,
+    alpha: float,
+    half_life_months: float = 18.0,
+) -> dict:
+    """Time-decay weighted CQR multiplier for potential distribution shift.
+
+    More recent calibration months receive exponentially larger weight with
+    half-life `half_life_months`. This is a weighted exchangeability diagnostic,
+    not a finite-sample guarantee under arbitrary regime shift.
+    """
+    scores = projected_scores(mu_calib, target_calib, Sigma_calib, n_factors)
+    raw = np.clip(np.asarray(raw_radius_calib, dtype=float), 1e-6, None)
+    ratios = scores / raw
+    age = np.arange(len(ratios) - 1, -1, -1, dtype=float)
+    weights = 0.5 ** (age / max(float(half_life_months), 1e-6))
+    q = weighted_conformal_quantile(ratios, weights, alpha)
+    return {
+        "scores": scores,
+        "ratios": ratios,
+        "quantile": float(q),
+        "weights": weights,
+        "half_life_months": float(half_life_months),
+        "alpha": alpha,
+        "n_calib": int(len(scores)),
+    }
+
+
+def online_aci_radius(
+    scores: np.ndarray,
+    raw_radius: np.ndarray,
+    alpha: float,
+    q_init: float,
+    eta: float = 0.05,
+    q_min: float = 0.1,
+    q_max: float = 10.0,
+) -> dict:
+    """Causal Adaptive Conformal Inference (ACI) multiplier path.
+
+    At step t the radius is q_t * raw_t; only after observing score_t is q updated:
+    q_{t+1} = clip(q_t + eta * (1{score_t > radius_t} - alpha), q_min, q_max).
+    No future score is used to set the current radius.
+    """
+    s = np.asarray(scores, dtype=float)
+    raw = np.clip(np.asarray(raw_radius, dtype=float), 1e-6, None)
+    if s.shape != raw.shape:
+        raise ValueError("scores and raw_radius must share a shape")
+    q = float(np.clip(q_init, q_min, q_max))
+    radii = np.empty(len(s), dtype=float)
+    q_path = np.empty(len(s), dtype=float)
+    errs = np.empty(len(s), dtype=float)
+    for i in range(len(s)):
+        r = q * raw[i]
+        radii[i] = r
+        q_path[i] = q
+        err = 1.0 if s[i] > r + 1e-12 else 0.0
+        errs[i] = err
+        q = float(np.clip(q + eta * (err - alpha), q_min, q_max))
+    return {
+        "radii": radii,
+        "q_path": q_path,
+        "errors": errs,
+        "coverage": float(1.0 - errs.mean()),
+        "alpha": alpha,
+        "eta": eta,
+        "q_init": float(q_init),
+        "q_final": float(q_path[-1]) if len(q_path) else float(q_init),
+    }
+
+
 def calibrate_mondrian_adaptive_radius(
     mu_calib: np.ndarray,
     raw_radius_calib: np.ndarray,

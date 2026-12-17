@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.3.0 — Research-grade development release
+
+### Added
+
+- **Statistical factor risk model:** `covariance.factor_covariance` (top-k systematic PCA
+  plus diagonal residual), `effective_rank`, and strategies `minvar_factor`,
+  `mvo_ridge_factor`.
+- **Shift-aware conformal inference:** time-decay weighted conformal CQR
+  (`calibrate_weighted_adaptive_radius`) and causal online Adaptive Conformal Inference
+  (`online_aci_radius`), with strategies `dfl_adaptive_weighted` and `dfl_adaptive_aci`.
+- **Multiple-testing-aware Sharpe inference:** `probabilistic_sharpe_ratio` and
+  `deflated_sharpe_ratio` (Bailey–López de Prado), reported for all v3 strategies.
+- **Solver hardening:** Clarabel-primary conic/QP hierarchy, OSQP QP fallback, SCS final
+  fallback, and primal feasibility validation (`_solve_and_get`).
+- **v3 profile:** 20 strategies, 3 seeds, factor-risk diagnostics, weighted/Mondrian/ACI
+  coverage comparison, PSR/DSR table, automatic report and manifest
+  (`artifacts/v3/`).
+- **Tests:** factor covariance, weighted conformal quantile, online ACI causality,
+  PSR/DSR, and solver fallback (36 tests total).
+
+### Changed
+
+- Default CLI/orchestrator profile is `v3` (`--profile v1|v2|v3`).
+- Version `0.3.0`; CI quick smoke runs v3 on Ubuntu.
+
+### Preserved
+
+- v1 confirmatory artifacts and v2 development artifacts remain untouched. v3 is
+  exploratory on the same frozen 2019–2026 panel/path.
+
 ## 0.2.0 — Flagship development release
 
 ### Added

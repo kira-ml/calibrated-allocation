@@ -115,6 +115,34 @@ def projected_ambiguity_shape(
     return L, P
 
 
+def factor_covariance(Sigma: np.ndarray, n_factors: int = 5) -> np.ndarray:
+    """Statistical factor covariance: top-k systematic PCA plus diagonal residual.
+
+    The systematic covariance is the rank-k spectral component. Residual variances
+    are the remaining diagonal after removing systematic variance, floored to remain
+    positive definite. Trace is approximately preserved if residual variances are
+    nonnegative (otherwise residual is floored and trace rises slightly).
+    """
+    Sigma = 0.5 * (np.asarray(Sigma, dtype=float) + np.asarray(Sigma, dtype=float).T)
+    vals, vecs = np.linalg.eigh(Sigma)
+    vals = np.maximum(vals, 0.0)
+    order = np.argsort(vals)[::-1]
+    k = max(1, min(int(n_factors), Sigma.shape[0]))
+    V = vecs[:, order[:k]]
+    vals_k = vals[order[:k]]
+    systematic = (V * vals_k) @ V.T
+    residual = np.maximum(np.diag(Sigma) - np.diag(systematic), 1e-8)
+    out = systematic + np.diag(residual)
+    return 0.5 * (out + out.T)
+
+
+def effective_rank(Sigma: np.ndarray) -> float:
+    """Participation ratio of covariance eigenvalues; 1 = single-factor, N = isotropic."""
+    vals = np.maximum(np.linalg.eigvalsh(0.5 * (Sigma + Sigma.T)), 0.0)
+    s = vals.sum()
+    return float((s * s) / float((vals * vals).sum())) if s > 0 else 0.0
+
+
 def ambiguity_factor(Sigma: np.ndarray, n_factors: int | None) -> np.ndarray:
     """Compact factor B of shape (k, N) with ||B w||_2 = ||L^T w||_2.
 
