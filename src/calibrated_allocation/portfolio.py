@@ -1,0 +1,183 @@
+"""Convex portfolio solvers and the differentiable optimization layer.
+
+All objectives are in percent units: expected returns and transaction costs are
+monthly percentage points, covariance is monthly percent-squared.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+import cvxpy as cp
+import numpy as np
+import torch
+from cvxpylayers.torch import CvxpyLayer
+
+from .config import PortfolioConfig
+
+
+def _solve(prob: cp.Problem) -> None:
+    prob.solve(
+        solver=cp.CLARABEL,
+        max_iter=300,
+        tol_gap_abs=1e-8,
+        tol_gap_rel=1e-8,
+        tol_feas=1e-8,
+        verbose=False,
+    )
+    if prob.status not in ("optimal", "optimal_inaccurate"):
+        raise RuntimeError(f"CVXPY solve failed with status {prob.status}")
+
+
+def solve_mvo(
+    mu: np.ndarray,
+    Sigma: np.ndarray,
+    w_prev: np.ndarray,
+    cfg: PortfolioConfig,
+    robust_radius: float = 0.0,
+    L: np.ndarray | None = None,
+    gamma: float | None = None,
+    include_cost: bool = True,
+    turnover_cap: float | None = None,
+) -> np.ndarray:
+    """Solve the long-only, cost-aware, box-constrained MVO problem.
+
+    maximize mu'w - gamma/2 w'Sigma w - kappa ||w-w_prev||_1 - r ||L'w||_2
+    """
+    n = len(mu)
+    gamma = cfg.gamma if gamma is None else gamma
+    cap = cfg.turnover_cap if turnover_cap is None else turnover_cap
+    w = cp.Variable(n)
+    b = cp.Variable(n, nonneg=True)
+    s = cp.Variable(n, nonneg=True)
+    constraints = [
+        cp.sum(w) == 1.0,
+        w >= cfg.min_weight,
+        w <= cfg.max_weight,
+        w - w_prev == b - s,
+        cp.sum(b) + cp.sum(s) <= cap,
+    ]
+    objective = -cp.sum(cp.multiply(mu, w)) + 0.5 * gamma * cp.quad_form(
+        w, cp.psd_wrap(Sigma)
+    )
+    if include_cost:
+        objective += cfg.cost_pct * (cp.sum(b) + cp.sum(s))
+    if robust_radius > 0 and L is not None:
+        t = cp.Variable()
+        constraints.append(cp.SOC(t, L.T @ w))
+        objective += robust_radius * t
+    prob = cp.Problem(cp.Minimize(objective), constraints)
+    _solve(prob)
+    return np.asarray(w.value, dtype=float)
+
+
+def solve_min_variance(
+    Sigma: np.ndarray,
+    w_prev: np.ndarray,
+    cfg: PortfolioConfig,
+    include_cost: bool = True,
+    gamma: float = 1.0,
+) -> np.ndarray:
+    return solve_mvo(
+        mu=np.zeros(Sigma.shape[0]),
+        Sigma=Sigma,
+        w_prev=w_prev,
+        cfg=cfg,
+        gamma=gamma,
+        include_cost=include_cost,
+    )
+
+
+def solve_tracking(
+    target: np.ndarray,
+    w_prev: np.ndarray,
+    cfg: PortfolioConfig,
+    tracking_scale: float = 100.0,
+) -> np.ndarray:
+    """Project a target portfolio onto constraints with the common turnover cap."""
+    n = len(target)
+    w = cp.Variable(n)
+    b = cp.Variable(n, nonneg=True)
+    s = cp.Variable(n, nonneg=True)
+    constraints = [
+        cp.sum(w) == 1.0,
+        w >= cfg.min_weight,
+        w <= cfg.max_weight,
+        w - w_prev == b - s,
+        cp.sum(b) + cp.sum(s) <= cfg.turnover_cap,
+    ]
+    objective = 0.5 * tracking_scale * cp.sum_squares(w - target)
+    prob = cp.Problem(cp.Minimize(objective), constraints)
+    _solve(prob)
+    return np.asarray(w.value, dtype=float)
+
+
+@lru_cache(maxsize=4)
+def _build_layer(n: int, gamma: float, cost_pct: float, max_weight: float, cap: float):
+    w = cp.Variable(n)
+    b = cp.Variable(n, nonneg=True)
+    s = cp.Variable(n, nonneg=True)
+    t = cp.Variable()
+    mu = cp.Parameter(n)
+    L = cp.Parameter((n, n))
+    w_prev = cp.Parameter(n)
+    radius = cp.Parameter(nonneg=True)
+    objective = (
+        -cp.sum(cp.multiply(mu, w))
+        + 0.5 * gamma * cp.sum_squares(L.T @ w)
+        + radius * t
+        + cost_pct * (cp.sum(b) + cp.sum(s))
+    )
+    constraints = [
+        cp.SOC(t, L.T @ w),
+        w - w_prev == b - s,
+        cp.sum(w) == 1.0,
+        w >= 0.0,
+        w <= max_weight,
+        cp.sum(b) + cp.sum(s) <= cap,
+        b >= 0.0,
+        s >= 0.0,
+    ]
+    problem = cp.Problem(cp.Minimize(objective), constraints)
+    if not problem.is_dpp():
+        raise RuntimeError("Differentiable portfolio problem is not DPP")
+    return CvxpyLayer(
+        problem, parameters=[mu, L, w_prev, radius], variables=[w, b, s, t]
+    )
+
+
+def portfolio_layer(cfg: PortfolioConfig, n: int) -> CvxpyLayer:
+    return _build_layer(
+        n,
+        float(cfg.gamma),
+        float(cfg.cost_pct),
+        float(cfg.max_weight),
+        float(cfg.turnover_cap),
+    )
+
+
+def forward_layer(
+    layer: CvxpyLayer,
+    mu: torch.Tensor,
+    L: torch.Tensor,
+    w_prev: torch.Tensor,
+    radius: torch.Tensor,
+) -> torch.Tensor:
+    out = layer(mu, L, w_prev, radius)
+    return out[0]
+
+
+def turnover_l1(w: np.ndarray, w_prev: np.ndarray) -> float:
+    return float(np.abs(w - w_prev).sum())
+
+
+def one_way_turnover(w: np.ndarray, w_prev: np.ndarray) -> float:
+    return 0.5 * turnover_l1(w, w_prev)
+
+
+def portfolio_vol(w: np.ndarray, Sigma: np.ndarray) -> float:
+    return float(np.sqrt(max(0.0, w @ Sigma @ w)))
+
+
+def equal_weight(n: int) -> np.ndarray:
+    return np.ones(n, dtype=float) / n

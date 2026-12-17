@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calibrated-allocation"
+version = "0.1.0"
+description = "Decision-focused learning with differentiable optimization for robust portfolio allocation"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy==1.26.4",
+  "pandas==2.3.0",
+  "scipy==1.15.3",
+  "scikit-learn==1.7.2",
+  "torch==2.14.1",
+  "cvxpy==1.7.5",
+  "cvxpylayers==0.1.9",
+  "clarabel==0.11.1",
+  "osqp==1.1.3",
+  "nonlinshrink==0.7",
+  "matplotlib==3.10.7",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
