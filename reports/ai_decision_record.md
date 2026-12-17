@@ -23,6 +23,15 @@ turnover cap on the test set (rejected as leakage). A controlled synthetic optim
 diagnostic was added after the main run only as an assumption-calibrated supplement, not
 as a substitute for out-of-sample evidence.
 
+**Amendment A2 (before test inspection):** The second run was terminated during DFL
+training after memory growth/slowdown and after a static code review found the layer used
+the rank-5 ambiguity shape as its risk quadratic form. The layer was split into a full
+risk factor `R` and a separate ambiguity shape `L`; DFL training moved to chunked gradient
+accumulation with training-tail early stopping; turnover/cost moved to drifted pre-trade
+weights; the conformal order statistic was corrected; BL perturbation was fixed; and the
+secondary perturbation scale was changed to 0.2 x RMSE with 10 draws. All before reading
+any test metric. See `reports/research_contract.md` A2.
+
 **Amendment A1 (before test inspection):** The first full run was terminated during DFL
 training after the training log showed the MSE network overfitting (in-sample loss 41.3 vs
 target variance 51.8) while a ridge benchmark had only ≈0.4% out-of-sample R². The

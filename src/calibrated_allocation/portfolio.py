@@ -48,6 +48,10 @@ def solve_mvo(
     maximize mu'w - gamma/2 w'Sigma w - kappa ||w-w_prev||_1 - r ||L'w||_2
     """
     n = len(mu)
+    if robust_radius < 0:
+        raise ValueError("robust_radius must be nonnegative")
+    if robust_radius > 0 and L is None:
+        raise ValueError("L is required when robust_radius > 0")
     gamma = cfg.gamma if gamma is None else gamma
     cap = cfg.turnover_cap if turnover_cap is None else turnover_cap
     w = cp.Variable(n)
@@ -116,18 +120,26 @@ def solve_tracking(
 
 
 @lru_cache(maxsize=4)
-def _build_layer(n: int, gamma: float, cost_pct: float, max_weight: float, cap: float):
+def _build_layer(
+    n: int,
+    gamma: float,
+    cost_pct: float,
+    max_weight: float,
+    min_weight: float,
+    cap: float,
+):
     w = cp.Variable(n)
     b = cp.Variable(n, nonneg=True)
     s = cp.Variable(n, nonneg=True)
     t = cp.Variable()
     mu = cp.Parameter(n)
-    L = cp.Parameter((n, n))
+    R = cp.Parameter((n, n))  # full risk factor, risk = 0.5*gamma*||R'w||^2
+    L = cp.Parameter((n, n))  # ambiguity shape, penalty = radius*||L'w||_2
     w_prev = cp.Parameter(n)
     radius = cp.Parameter(nonneg=True)
     objective = (
         -cp.sum(cp.multiply(mu, w))
-        + 0.5 * gamma * cp.sum_squares(L.T @ w)
+        + 0.5 * gamma * cp.sum_squares(R.T @ w)
         + radius * t
         + cost_pct * (cp.sum(b) + cp.sum(s))
     )
@@ -135,7 +147,7 @@ def _build_layer(n: int, gamma: float, cost_pct: float, max_weight: float, cap: 
         cp.SOC(t, L.T @ w),
         w - w_prev == b - s,
         cp.sum(w) == 1.0,
-        w >= 0.0,
+        w >= min_weight,
         w <= max_weight,
         cp.sum(b) + cp.sum(s) <= cap,
         b >= 0.0,
@@ -145,7 +157,7 @@ def _build_layer(n: int, gamma: float, cost_pct: float, max_weight: float, cap: 
     if not problem.is_dpp():
         raise RuntimeError("Differentiable portfolio problem is not DPP")
     return CvxpyLayer(
-        problem, parameters=[mu, L, w_prev, radius], variables=[w, b, s, t]
+        problem, parameters=[mu, R, L, w_prev, radius], variables=[w, b, s, t]
     )
 
 
@@ -155,6 +167,7 @@ def portfolio_layer(cfg: PortfolioConfig, n: int) -> CvxpyLayer:
         float(cfg.gamma),
         float(cfg.cost_pct),
         float(cfg.max_weight),
+        float(cfg.min_weight),
         float(cfg.turnover_cap),
     )
 
@@ -162,12 +175,22 @@ def portfolio_layer(cfg: PortfolioConfig, n: int) -> CvxpyLayer:
 def forward_layer(
     layer: CvxpyLayer,
     mu: torch.Tensor,
+    R: torch.Tensor,
     L: torch.Tensor,
     w_prev: torch.Tensor,
     radius: torch.Tensor,
 ) -> torch.Tensor:
-    out = layer(mu, L, w_prev, radius)
+    out = layer(mu, R, L, w_prev, radius)
     return out[0]
+
+
+def drift_weights(w: np.ndarray, ret_pct: np.ndarray) -> np.ndarray:
+    """Pre-trade weights after holding target weights w through return ret_pct (percent)."""
+    growth = 1.0 + np.asarray(ret_pct, dtype=float) / 100.0
+    denom = float(np.asarray(w) @ growth)
+    if not np.isfinite(denom) or denom <= 1e-12:
+        return np.asarray(w, dtype=float).copy()
+    return np.asarray(w, dtype=float) * growth / denom
 
 
 def turnover_l1(w: np.ndarray, w_prev: np.ndarray) -> float:

@@ -163,10 +163,81 @@ def _state_aug(
     disp_mean: float,
     disp_std: float,
 ) -> torch.Tensor:
-    disp = mu.std(dim=1, keepdim=True).clamp_min(1e-6)
+    disp = mu.std(dim=1, keepdim=True, unbiased=False).clamp_min(1e-6)
     disp_z = (torch.log(disp) - disp_mean) / max(disp_std, 1e-6)
     disp_z = torch.clamp(disp_z, -3.0, 3.0)
     return torch.cat([state_z, disp_z], dim=1)
+
+
+def _dfl_sequence_loss(
+    model: ForecastNet,
+    scale_net: ScaleNet | None,
+    xs: torch.Tensor,
+    zs: torch.Tensor,
+    ys: torch.Tensor,
+    rs: torch.Tensor,
+    covs: torch.Tensor,
+    Rs: torch.Tensor,
+    Ls: torch.Tensor,
+    As: torch.Tensor,
+    pcfg: PortfolioConfig,
+    mcfg: ModelConfig,
+    adaptive: bool,
+    disp_mean: float,
+    disp_std: float,
+    layer,
+    chunk_months: int,
+    backward: bool,
+) -> float:
+    """Chronological decision loss with chunked gradient accumulation.
+
+    Each chunk builds its graph, backpropagates (if requested) and frees it; gradients
+    accumulate until the caller steps the optimizer. w_prev is detached between months
+    (one-step truncated BPTT), matching deployment where the previous weight is fixed.
+    """
+    T, N = ys.shape
+    tau = 1.0 - mcfg.coverage_alpha
+    w_prev = torch.tensor(equal_weight(N), dtype=torch.float32).unsqueeze(0)
+    total_loss = 0.0
+    for start in range(0, T, chunk_months):
+        end = min(T, start + chunk_months)
+        chunk_total = torch.zeros(())
+        for t in range(start, end):
+            mu = model(xs[t : t + 1])
+            mu_det = mu.detach()
+            if adaptive:
+                # Pinball and radius input are detached: the scale head learns
+                # calibration while the forecast net is driven by decision loss.
+                z_aug = _state_aug(zs[t : t + 1], mu_det, disp_mean, disp_std)
+                radius = scale_net(z_aug)
+            else:
+                radius = torch.zeros((1,), dtype=torch.float32)
+            w = forward_layer(layer, mu, Rs[t : t + 1], Ls[t : t + 1], w_prev, radius)
+            turn = torch.abs(w - w_prev).sum(dim=1)
+            risk = (
+                0.5 * pcfg.gamma * torch.einsum("bi,bij,bj->b", w, covs[t : t + 1], w)
+            )
+            utility = (w * rs[t : t + 1]).sum(dim=1) - pcfg.cost_pct * turn - risk
+            loss_t = -utility.mean()
+            if adaptive:
+                delta = ys[t : t + 1] - mu_det
+                err = torch.linalg.norm(
+                    torch.einsum("bij,bj->bi", As[t : t + 1], delta), dim=1
+                )
+                e = err - radius
+                pinball = torch.maximum(tau * e, (tau - 1.0) * e).mean()
+                loss_t = loss_t + mcfg.pinball_weight * pinball
+            chunk_total = chunk_total + loss_t
+            # Hold target weights through the month; next pre-trade weights drift.
+            w_det = w.detach()
+            growth = 1.0 + rs[t : t + 1] / 100.0
+            denom = (w_det * growth).sum(dim=1, keepdim=True).clamp_min(1e-8)
+            w_prev = w_det * growth / denom
+        chunk_loss = chunk_total / T
+        if backward:
+            chunk_loss.backward()
+        total_loss += float(chunk_loss.detach())
+    return total_loss
 
 
 def train_dfl(
@@ -178,89 +249,172 @@ def train_dfl(
     target_train: np.ndarray,
     ret_next_train: np.ndarray,
     cov_train: np.ndarray,
+    R_train: np.ndarray,
     L_train: np.ndarray,
     A_train: np.ndarray,
     pcfg: PortfolioConfig,
     mcfg: ModelConfig,
     adaptive: bool,
     verbose: bool = False,
-) -> tuple[ForecastNet, ScaleNet | None, list[float]]:
-    """Fine-tune the forecaster through the differentiable convex layer.
+) -> tuple[ForecastNet, ScaleNet | None, list[float], dict]:
+    """Fine-tune through the differentiable layer with training-tail early stopping.
 
-    The training objective is realized net utility minus the risk penalty in the
-    same units as the optimization layer. For the adaptive model, a pinball loss
-    on the projected Mahalanobis residual trains the scale head; split conformal
-    calibration is applied afterward on held-out calibration months.
+    Same pre-registered validation tail as MSE: the last `mse_val_months` months of
+    training select the epoch count; the selected count is then used to refit on all
+    training months. Calibration and test data are never touched.
     """
-    torch.manual_seed(mcfg.seed + (17 if adaptive else 3))
-    model = copy.deepcopy(base_model)
-    model.train()
-    scale_net = None
-    params = list(model.parameters())
-    if adaptive:
-        input_dim = state_z_train.shape[-1] + 1
-        init_r = math.sqrt(max(2, mcfg.ambiguity_factors)) * 1.5
-        scale_net = ScaleNet(input_dim=input_dim, init_radius=init_r)
-        params += list(scale_net.parameters())
-    opt = torch.optim.AdamW(params, lr=mcfg.dfl_lr, weight_decay=mcfg.dfl_weight_decay)
+    label = "DFL-adaptive" if adaptive else "DFL-det"
     layer = portfolio_layer(pcfg, X_train.shape[1])
-    T, N = target_train.shape
-    tau = 1.0 - mcfg.coverage_alpha
+    N = target_train.shape[1]
+    T = len(X_train)
+    val_months = mcfg.mse_val_months
+    use_es = 0 < val_months < T - 24
+    fit_end = T - val_months if use_es else T
 
-    x_t = torch.tensor(X_train, dtype=torch.float32)
-    z_t = torch.tensor(state_z_train, dtype=torch.float32)
-    y_t = torch.tensor(target_train, dtype=torch.float32)
-    r_t = torch.tensor(ret_next_train, dtype=torch.float32)
-    cov_t = torch.tensor(cov_train, dtype=torch.float32)
-    L_t = torch.tensor(L_train, dtype=torch.float32)
-    A_t = torch.tensor(A_train, dtype=torch.float32)
-    n_params = N
+    def make_tensors(lo, hi):
+        return (
+            torch.tensor(X_train[lo:hi], dtype=torch.float32),
+            torch.tensor(state_z_train[lo:hi], dtype=torch.float32),
+            torch.tensor(target_train[lo:hi], dtype=torch.float32),
+            torch.tensor(ret_next_train[lo:hi], dtype=torch.float32),
+            torch.tensor(cov_train[lo:hi], dtype=torch.float32),
+            torch.tensor(R_train[lo:hi], dtype=torch.float32),
+            torch.tensor(L_train[lo:hi], dtype=torch.float32),
+            torch.tensor(A_train[lo:hi], dtype=torch.float32),
+        )
+
+    fit_t = make_tensors(0, fit_end)
+    val_t = make_tensors(fit_end, T) if use_es else None
+
+    def build():
+        torch.manual_seed(mcfg.seed + (17 if adaptive else 3))
+        model = copy.deepcopy(base_model)
+        scale_net = None
+        params = list(model.parameters())
+        if adaptive:
+            scale_net = ScaleNet(
+                input_dim=state_z_train.shape[-1] + 1,
+                init_radius=math.sqrt(max(2, mcfg.ambiguity_factors)) * 1.5,
+            )
+            params += list(scale_net.parameters())
+        opt = torch.optim.AdamW(
+            params, lr=mcfg.dfl_lr, weight_decay=mcfg.dfl_weight_decay
+        )
+        return model, scale_net, opt, params
+
+    def run_epoch(model, scale_net, opt, params, tensors, backward):
+        xs, zs, ys, rs, covs, Rs, Ls, As = tensors
+        model.train()
+        if scale_net is not None:
+            scale_net.train()
+        if backward:
+            opt.zero_grad()
+        loss = _dfl_sequence_loss(
+            model,
+            scale_net,
+            xs,
+            zs,
+            ys,
+            rs,
+            covs,
+            Rs,
+            Ls,
+            As,
+            pcfg,
+            mcfg,
+            adaptive,
+            disp_mean,
+            disp_std,
+            layer,
+            mcfg.dfl_chunk_months,
+            backward=backward,
+        )
+        if backward:
+            torch.nn.utils.clip_grad_norm_(params, 2.0)
+            opt.step()
+        return loss
+
+    def eval_epoch(model, scale_net):
+        model.eval()
+        if scale_net is not None:
+            scale_net.eval()
+        with torch.no_grad():
+            return run_epoch(model, scale_net, None, None, val_t, backward=False)
+
+    info = {
+        "used_early_stopping": False,
+        "best_epoch": mcfg.dfl_epochs,
+        "best_val_loss": None,
+        "fit_months": int(fit_end),
+        "val_months": int(val_months if use_es else 0),
+        "refit_epochs": int(mcfg.dfl_epochs),
+    }
     hist: list[float] = []
-
-    for epoch in range(mcfg.dfl_epochs):
-        opt.zero_grad()
-        w_prev = torch.tensor(equal_weight(N), dtype=torch.float32).unsqueeze(0)
-        total = torch.zeros(())
-        for t in range(T):
-            mu = model(x_t[t : t + 1])
-            if adaptive:
-                z_aug = _state_aug(z_t[t : t + 1], mu, disp_mean, disp_std)
-                radius = scale_net(z_aug)
-            else:
-                radius = torch.zeros((1,), dtype=torch.float32)
-            w = forward_layer(layer, mu, L_t[t : t + 1], w_prev, radius)
-            turn = torch.abs(w - w_prev).sum(dim=1)
-            risk = (
-                0.5 * pcfg.gamma * torch.einsum("bi,bij,bj->b", w, cov_t[t : t + 1], w)
-            )
-            utility = (w * r_t[t : t + 1]).sum(dim=1) - pcfg.cost_pct * turn - risk
-            loss_t = -utility.mean()
-            if adaptive:
-                delta = y_t[t : t + 1] - mu
-                err = torch.linalg.norm(
-                    torch.einsum("bij,bj->bi", A_t[t : t + 1], delta), dim=1
+    best_epoch = mcfg.dfl_epochs
+    if use_es:
+        model, scale_net, opt, params = build()
+        best_val = float("inf")
+        best_state = None
+        best_scale_state = None
+        stale = 0
+        for epoch in range(1, mcfg.dfl_epochs + 1):
+            tr_loss = run_epoch(model, scale_net, opt, params, fit_t, backward=True)
+            val_loss = eval_epoch(model, scale_net)
+            hist.append(tr_loss)
+            improved = val_loss < best_val - 1e-6
+            if improved:
+                best_val = val_loss
+                best_epoch = epoch
+                best_state = copy.deepcopy(model.state_dict())
+                best_scale_state = (
+                    copy.deepcopy(scale_net.state_dict())
+                    if scale_net is not None
+                    else None
                 )
-                e = err - radius
-                pinball = torch.maximum(tau * e, (tau - 1.0) * e).mean()
-                loss_t = loss_t + mcfg.pinball_weight * pinball
-            total = total + loss_t
-            w_prev = w.detach()
-        loss = total / T
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(params, 2.0)
-        opt.step()
-        hist.append(float(loss.detach()))
-        if verbose and (
-            epoch == 0 or (epoch + 1) % 5 == 0 or epoch == mcfg.dfl_epochs - 1
-        ):
-            print(
-                f"  [{'DFL-adaptive' if adaptive else 'DFL-det'}] epoch {epoch + 1:3d} loss {hist[-1]:.5f}",
-                flush=True,
+                stale = 0
+            else:
+                stale += 1
+            if verbose:
+                print(
+                    f"  [{label}] epoch {epoch:3d} train {tr_loss:.5f} val {val_loss:.5f} best {best_epoch}",
+                    flush=True,
+                )
+            if stale >= mcfg.dfl_patience:
+                break
+        info = {
+            "used_early_stopping": True,
+            "best_epoch": int(best_epoch),
+            "best_val_loss": float(best_val),
+            "fit_months": int(fit_end),
+            "val_months": int(val_months),
+            "refit_epochs": int(best_epoch),
+        }
+        # Refit on all training months with the selected epoch count.
+        model, scale_net, opt, params = build()
+        hist = []
+        for epoch in range(1, best_epoch + 1):
+            tr_loss = run_epoch(
+                model, scale_net, opt, params, make_tensors(0, T), backward=True
             )
+            hist.append(tr_loss)
+            if verbose:
+                print(
+                    f"  [{label}] refit epoch {epoch:3d} train {tr_loss:.5f}",
+                    flush=True,
+                )
+    else:
+        model, scale_net, opt, params = build()
+        for epoch in range(1, mcfg.dfl_epochs + 1):
+            tr_loss = run_epoch(
+                model, scale_net, opt, params, make_tensors(0, T), backward=True
+            )
+            hist.append(tr_loss)
+            if verbose:
+                print(f"  [{label}] epoch {epoch:3d} train {tr_loss:.5f}", flush=True)
     model.eval()
     if scale_net is not None:
         scale_net.eval()
-    return model, scale_net, hist
+    return model, scale_net, hist, info
 
 
 @torch.no_grad()

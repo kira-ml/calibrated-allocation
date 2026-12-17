@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import platform
 import subprocess
 import time
@@ -47,6 +48,7 @@ from .models import (
     train_mse,
 )
 from .portfolio import (
+    drift_weights,
     equal_weight,
     one_way_turnover,
     portfolio_vol,
@@ -159,6 +161,7 @@ def train_models(
     cov_tr = data["cov_lw"][tr]
     state_z = data["state_z"]
     state_z_tr = state_z[tr]
+    R_tr = proj["L_full"][tr]
     L_tr = proj["L_factor"][tr]
     A_tr = proj["A_factor"][tr]
 
@@ -180,7 +183,7 @@ def train_models(
     if verbose:
         print("Training DFL deterministic...", flush=True)
     t0 = time.time()
-    det_model, _, det_hist = train_dfl(
+    det_model, _, det_hist, det_info = train_dfl(
         mse_model,
         X_tr,
         state_z_tr,
@@ -189,6 +192,7 @@ def train_models(
         y_tr,
         ret_tr,
         cov_tr,
+        R_tr,
         L_tr,
         A_tr,
         pcfg,
@@ -198,14 +202,15 @@ def train_models(
     )
     mu_det = predict_mu(det_model, data["X"])
     print(
-        f"  DFL-det done in {time.time() - t0:.1f}s, final loss {det_hist[-1]:.4f}",
+        f"  DFL-det done in {time.time() - t0:.1f}s, final loss {det_hist[-1]:.4f}, "
+        f"early-stop info {det_info}",
         flush=True,
     )
 
     if verbose:
         print("Training DFL adaptive...", flush=True)
     t0 = time.time()
-    ad_model, scale_net, ad_hist = train_dfl(
+    ad_model, scale_net, ad_hist, ad_info = train_dfl(
         mse_model,
         X_tr,
         state_z_tr,
@@ -214,6 +219,7 @@ def train_models(
         y_tr,
         ret_tr,
         cov_tr,
+        R_tr,
         L_tr,
         A_tr,
         pcfg,
@@ -224,7 +230,8 @@ def train_models(
     mu_ad = predict_mu(ad_model, data["X"])
     raw_radius = predict_radius(scale_net, state_z, mu_ad, disp_mean, disp_std)
     print(
-        f"  DFL-adaptive done in {time.time() - t0:.1f}s, final loss {ad_hist[-1]:.4f}",
+        f"  DFL-adaptive done in {time.time() - t0:.1f}s, final loss {ad_hist[-1]:.4f}, "
+        f"early-stop info {ad_info}",
         flush=True,
     )
 
@@ -234,9 +241,11 @@ def train_models(
         "mse_info": mse_info,
         "det_model": det_model,
         "det_hist": det_hist,
+        "det_info": det_info,
         "ad_model": ad_model,
         "scale_net": scale_net,
         "ad_hist": ad_hist,
+        "ad_info": ad_info,
         "mu_mse": mu_mse,
         "mu_det": mu_det,
         "mu_ad": mu_ad,
@@ -284,10 +293,10 @@ def compute_conformal(data: dict, splits: dict, models: dict, mcfg, proj: dict) 
             "adaptive_ratio_quantiles": np.quantile(
                 adaptive["ratios"], [0.0, 0.25, 0.5, 0.75, 0.9, 1.0]
             ).tolist(),
-            "raw_radius_mean": float(raw_r.mean()),
-            "final_radius_mean": float(radius_adaptive.mean()),
-            "final_radius_quantiles": np.quantile(
-                radius_adaptive, [0.05, 0.5, 0.95]
+            "raw_radius_mean_calib": float(raw_r[cal].mean()),
+            "final_radius_mean_calib": float(radius_adaptive[cal].mean()),
+            "final_radius_quantiles_calib": np.quantile(
+                radius_adaptive[cal], [0.05, 0.5, 0.95]
             ).tolist(),
             "full_mahalanobis_mse_test_median": float(np.median(score_mse_full)),
             "factor_mahalanobis_mse_test_median": float(np.median(score_mse_factor)),
@@ -333,11 +342,12 @@ def _strategy_weight(
     conf: dict,
     proj: dict,
     michaud_targets: dict[int, np.ndarray],
-) -> tuple[np.ndarray, np.ndarray | None]:
+) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
     N = len(w_prev)
     cov = data["cov_lw"][t]
     w_eq = equal_weight(N)
     mu = None
+    mu_view = None
     if name == "equal_weight":
         w = solve_tracking(w_eq, w_prev, pcfg)
     elif name == "minvar_lw_linear":
@@ -351,9 +361,8 @@ def _strategy_weight(
     elif name == "herc":
         w = solve_tracking(hrp_weights(cov, "herc"), w_prev, pcfg)
     elif name == "black_litterman":
-        mu = black_litterman_returns(
-            models["mu_mse"][t], cov, pcfg.gamma, w_eq, tau=0.25
-        )
+        mu_view = models["mu_mse"][t]
+        mu = black_litterman_returns(mu_view, cov, pcfg.gamma, w_eq, tau=0.25)
         w = solve_mvo(mu, cov, w_prev, pcfg)
     elif name == "michaud":
         w = solve_tracking(michaud_targets[t], w_prev, pcfg)
@@ -405,7 +414,7 @@ def _strategy_weight(
         )
     else:
         raise KeyError(name)
-    return w, mu
+    return w, mu, (mu_view if mu_view is not None else mu)
 
 
 def _oracle_objective(
@@ -457,8 +466,12 @@ def run_backtest(
     mu_used: dict[str, np.ndarray] = {
         s: np.zeros((len(bt_idx), N)) for s in FORECAST_STRATEGIES
     }
+    mu_view_used: dict[str, np.ndarray] = {
+        s: np.zeros((len(bt_idx), N)) for s in FORECAST_STRATEGIES
+    }
     w_prev = {s: w_eq.copy() for s in STRATEGIES}
     oracle_w = np.zeros((len(bt_idx), N))
+    oracle_prev_pre = np.zeros((len(bt_idx), N))
     oracle_prev = w_eq.copy()
 
     if verbose:
@@ -468,18 +481,22 @@ def run_backtest(
         t = int(t)
         for s in STRATEGIES:
             prev_weights[s][j] = w_prev[s]
-            w, mu = _strategy_weight(
+            w, mu, mu_view = _strategy_weight(
                 s, t, data, w_prev[s], pcfg, mcfg, models, conf, proj, michaud_targets
             )
             weights[s][j] = w
             if s in FORECAST_STRATEGIES:
                 mu_used[s][j] = mu if mu is not None else models["mu_mse"][t]
-            w_prev[s] = w
-        oracle_prev_save = oracle_prev.copy()
+                mu_view_used[s][j] = (
+                    mu_view if mu_view is not None else models["mu_mse"][t]
+                )
+            # Pre-trade weights at the next rebalance drift with the month's returns.
+            w_prev[s] = drift_weights(w, data["ret_next"][t])
+        oracle_prev_pre[j] = oracle_prev
         oracle_w[j] = solve_mvo(
             data["ret_next"][t], data["cov_lw"][t], oracle_prev, pcfg
         )
-        oracle_prev = oracle_w[j]
+        oracle_prev = drift_weights(oracle_w[j], data["ret_next"][t])
     if verbose:
         print(f"  Backtests done in {time.time() - t0:.1f}s", flush=True)
 
@@ -538,7 +555,7 @@ def run_backtest(
 
     # Global oracle.
     ow = oracle_w
-    op = np.vstack([w_eq[None, :], ow[:-1]])
+    op = oracle_prev_pre
     oturn = np.abs(ow - op).sum(axis=1)
     onet = np.sum(ow * data["ret_next"][bt_idx], axis=1) - pcfg.cost_pct * oturn
     perf["oracle_mu"] = performance_stats(
@@ -632,7 +649,7 @@ def run_backtest(
             w0 = weights[s][tj]
             wp = prev_weights[s][tj]
             cov = data["cov_lw"][t]
-            mu0 = mu_used[s][jj]
+            mu0 = mu_view_used[s][jj]
             # noise perturbations
             vals = []
             for _ in range(expcfg.n_perturb):
@@ -889,6 +906,14 @@ def make_plots(results: dict, backtest: dict, data: dict, conf: dict) -> None:
 
 
 def run_experiment(verbose: bool = True) -> dict:
+    # Small dense solves: single-threaded execution avoids BLAS/torch thread thrash.
+    torch.set_num_threads(1)
+    try:
+        from threadpoolctl import threadpool_limits
+
+        threadpool_limits(limits=1)
+    except Exception:  # noqa: BLE001
+        pass
     C.ARTIFACTS.mkdir(parents=True, exist_ok=True)
     expcfg = C.ExperimentConfig()
     pcfg, mcfg = expcfg.portfolio, expcfg.model
@@ -942,6 +967,8 @@ def run_experiment(verbose: bool = True) -> dict:
             "mse_final": models["mse_hist"][-1],
             "mse_first": models["mse_hist"][0],
             "mse_early_stopping": models["mse_info"],
+            "dfl_det_early_stopping": models["det_info"],
+            "dfl_ad_early_stopping": models["ad_info"],
             "dfl_det_final": models["det_hist"][-1],
             "dfl_det_first": models["det_hist"][0],
             "dfl_ad_final": models["ad_hist"][-1],
@@ -964,21 +991,26 @@ def run_experiment(verbose: bool = True) -> dict:
         "bootstrap": backtest["bootstrap"],
     }
 
-    # Sanitize numpy scalars for JSON.
+    # Sanitize numpy scalars and non-finite floats for strict JSON.
     def _clean(obj):
         if isinstance(obj, dict):
             return {str(k): _clean(v) for k, v in obj.items()}
         if isinstance(obj, (list, tuple)):
             return [_clean(v) for v in obj]
-        if isinstance(obj, (np.floating, np.integer)):
-            return float(obj)
+        if isinstance(obj, (bool, np.bool_)):
+            return bool(obj)
+        if isinstance(obj, (float, np.floating)):
+            v = float(obj)
+            return v if math.isfinite(v) else None
+        if isinstance(obj, (int, np.integer)):
+            return int(obj)
         if isinstance(obj, np.ndarray):
-            return obj.tolist()
+            return _clean(obj.tolist())
         return obj
 
     results = _clean(results)
     (C.ARTIFACTS / "results.json").write_text(
-        json.dumps(results, indent=2), encoding="utf-8"
+        json.dumps(results, indent=2, allow_nan=False), encoding="utf-8"
     )
 
     # Tables and series.

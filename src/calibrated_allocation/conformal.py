@@ -22,12 +22,24 @@ def projected_scores(
     return out
 
 
-def conformal_quantile(scores: np.ndarray, alpha: float) -> float:
-    """Finite-sample split-conformal quantile with the (n+1) correction."""
+def conformal_order_stat(scores: np.ndarray, alpha: float) -> tuple[float, float]:
+    """Return (selected order statistic, reported level k/n) for split conformal.
+
+    k = ceil((n+1)(1-alpha)); if k > n the quantile is +inf. The selected value is
+    the k-th smallest score, not numpy's 'higher' off-by-one.
+    """
     scores = np.asarray(scores, dtype=float)
     n = len(scores)
-    level = min(1.0, np.ceil((n + 1) * (1.0 - alpha)) / n)
-    return float(np.quantile(scores, level, method="higher"))
+    k = int(np.ceil((n + 1) * (1.0 - alpha)))
+    if k > n:
+        return float("inf"), 1.0
+    return float(np.sort(scores)[k - 1]), float(k / n)
+
+
+def conformal_quantile(scores: np.ndarray, alpha: float) -> float:
+    """Finite-sample split-conformal quantile with the (n+1) correction."""
+    q, _ = conformal_order_stat(scores, alpha)
+    return q
 
 
 def calibrate_fixed_radius(
@@ -38,14 +50,14 @@ def calibrate_fixed_radius(
     alpha: float,
 ) -> dict:
     scores = projected_scores(mu_calib, target_calib, Sigma_calib, n_factors)
-    q = conformal_quantile(scores, alpha)
+    q, level = conformal_order_stat(scores, alpha)
     return {
         "scores": scores,
         "quantile": q,
         "radius": q,
         "alpha": alpha,
         "n_calib": len(scores),
-        "level": min(1.0, np.ceil((len(scores) + 1) * (1.0 - alpha)) / len(scores)),
+        "level": level,
     }
 
 
@@ -61,8 +73,7 @@ def calibrate_adaptive_radius(
     scores = projected_scores(mu_calib, target_calib, Sigma_calib, n_factors)
     raw = np.clip(np.asarray(raw_radius_calib, dtype=float), 1e-6, None)
     ratios = scores / raw
-    q = conformal_quantile(ratios, alpha)
-    level = min(1.0, np.ceil((len(scores) + 1) * (1.0 - alpha)) / len(scores))
+    q, level = conformal_order_stat(ratios, alpha)
     return {
         "scores": scores,
         "raw_radius": raw,

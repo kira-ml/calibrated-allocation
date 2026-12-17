@@ -2,60 +2,98 @@
 
 **Decision-Focused Learning with Differentiable Optimization: Killing the Optimizer's Curse**
 
-This repository studies whether training a return forecaster through a differentiable,
-cost-aware convex portfolio layer improves out-of-sample net portfolios relative to
-training the forecaster on MSE and optimizing separately.
+This repository contains a reproducible research pipeline asking whether training a return
+forecaster through a differentiable, cost-aware convex portfolio layer improves
+out-of-sample net portfolios relative to training the forecaster on MSE and optimizing
+separately.
 
-## Core design
+> **Research status:** the pre-registered test run is the only source for headline numbers
+> in `reports/research_brief.md`. See that brief for the calibrated claim, confidence,
+> counter-evidence, and reversal conditions. Absolute performance is inflated by
+> survivorship bias and must not be read as an investable return.
 
-- **Universe:** 50 liquid US large-cap equities with complete adjusted-price history from
-  2002 to November 2026, selected by 2003–2004 median dollar volume. The fixed universe is
-  survivorship-biased; this is disclosed as a limitation.
-- **Prediction target:** next-month cross-sectionally demeaned total return (percent).
-- **Portfolio layer:** long-only, fully invested, 10% position cap, common 30% L1 turnover
-  cap, 10 bps proportional trading cost, risk aversion 5. The layer solves an SOCP; the
-  differentiable implementation uses CVXPYlayers (implicit KKT differentiation, not
-  unrolled solver iterations).
-- **Adaptive ambiguity:** a state-dependent radius head conditioned on market volatility,
-  dispersion, correlation, effective breadth, and forecast dispersion. The ambiguity shape
-  is a factor-projected covariance ellipsoid. The radius is calibrated with split conformal
-  prediction at 90% nominal coverage.
-- **Training objectives:** MSE for the plug-in forecaster; realized net utility through the
-  optimization layer for decision-focused (DFL) models. An adaptive DFL variant adds a
-  pinball loss on projected Mahalanobis residuals for radius calibration.
-- **Splits:** train 2005-01 to 2015-12, calibration 2016-01 to 2018-12, test 2019-01 to
-  2026-10. Hyperparameters are fixed before test evaluation.
-
-## Baselines
-
-1/N; minimum variance with Ledoit–Wolf linear shrinkage, Ledoit–Wolf nonlinear shrinkage,
-and Marchenko–Pastur/RMT cleaning; HRP; HERC; Black–Litterman; Michaud resampling; fixed
-robust MVO with a conformal ellipsoid; plug-in MVO on MSE forecasts.
-
-## Repository layout
+## What is built
 
 ```text
-src/calibrated_allocation/   data, covariance, portfolio, models, conformal, metrics
-scripts/                     reproducible entry points
-data/raw/                    cached Yahoo Finance prices, volume, and risk-free yield
-data/processed/              point-in-time panel cache
-artifacts/                   experiment outputs, tables, figures
-reports/                     research contract, research brief, ledger, red-team memo
-tests/                       leakage, solver, conformal, and metric tests
-WORKLOG.md                   running state and next action
-DECISIONS.md                 material decisions and reversals
+asset features X_t (11) ──► ForecastNet ──► μ̂_t ──────────────┐
+market state z_t (7) ─────► ScaleNet ─────► r_raw(z_t) ──┐    │
+                                                          ▼    ▼
+past daily returns ──► Ledoit–Wolf Σ_t ──► factor projection P_k Σ_t^{1/2}
+                                                          │
+                                                          ▼
+        w_t = argmax  μ̂_t'w − (γ/2) w'Σ_t w − κ||w−w_{t−1}||_1 − r_t ||P_k Σ_t^{1/2} w||_2
+              s.t. 1'w = 1, 0 ≤ w ≤ 0.10, ||w−w_{t−1}||_1 ≤ 0.30
+                                                          │
+                     implicit KKT differentiation ◄───────┘
+                                                          │
+        DFL loss = −realized net utility + λ·pinball(projected Mahalanobis residual − r_t)
 ```
+
+- **Differentiable layer:** CVXPYlayers wraps the SOCP; gradients come from implicit
+  differentiation of the KKT system, not from unrolling solver iterations. The L1
+  turnover term is made smooth by auxiliary buy/sell variables.
+- **Adaptive ambiguity:** the radius head is a small state-dependent network; the shape is
+  a top-5 factor projection of the Ledoit–Wolf covariance. Split conformal calibration on
+  2016–2018 sets the final radius with the finite-sample `(n+1)` correction. Full-space
+  coverage under the factor radius is reported separately and is **not** claimed.
+- **Training loss:** MSE for the plug-in baseline (early-stopped on the last 24 months of
+  the training window); realized net utility through the layer for DFL deterministic and
+  DFL adaptive. No test-set tuning.
+- **Turnover matching:** every strategy faces the same 0.30 L1 turnover cap and pays 10 bps
+  per unit traded; MVO-type strategies include the cost in the objective, tracking
+  baselines are projected onto the constraints.
+- **Baselines:** 1/N; minimum variance with Ledoit–Wolf linear, Ledoit–Wolf analytical
+  nonlinear, and RMT/Marchenko–Pastur-cleaned covariance; HRP; HERC; Black–Litterman;
+  Michaud resampling; plug-in MVO; fixed robust MVO with full and factor conformal sets.
+
+## Data and splits
+
+- **Universe:** 50 liquid US large caps with complete Yahoo Finance adjusted-price history
+  from 2002 to November 2026, selected by 2003–2004 median dollar volume. The fixed
+  universe is **survivorship-biased**; all absolute metrics are upward-biased and relative
+  comparisons assume the bias is a common shock.
+- **Target:** next-month cross-sectionally demeaned total return, percent.
+- **Splits:** train 2005-01 to 2015-12 (132 months); conformal calibration 2016-01 to
+  2018-12 (36 months); test 2019-01 to 2026-10 (94 months). One pre-test warm-up month
+  establishes `w_prev`.
 
 ## Reproduce
 
 ```powershell
 pip install -r requirements.txt
 pip install -e .
-python scripts/run_experiment.py
+python scripts/download_data.py      # optional; cached raw data are committed
+python scripts/run_experiment.py     # writes artifacts/results.json, tables, figures
+python scripts/curse_synthetic.py    # assumption-calibrated optimizer's-curse diagnostic
 pytest
 ```
 
-## Status
+## Repository layout
 
-Research pipeline under construction. Results and the calibrated research brief will be
-added after the pre-registered test run. No test-set result has been inspected yet.
+```text
+src/calibrated_allocation/   data, covariance, portfolio layer, models, conformal, metrics
+scripts/                     run_experiment, download_data, curse_synthetic, make_tables
+data/raw/                    cached Yahoo Finance prices, volume, risk-free yield
+data/processed/              point-in-time panel cache
+artifacts/                   results.json, performance.csv, weights.npz, figures
+reports/                     research contract, brief, ledger, source log, red-team memo
+tests/                       leakage, solver, conformal, baselines, and metrics tests
+WORKLOG.md                   running state and next action
+DECISIONS.md                 material decisions and reversals
+```
+
+## Key references
+
+- Michaud (1989), *Financial Analysts Journal* 45(1), 31–42, on error maximization.
+- Donti, Amos & Kolter (2017), task-based end-to-end learning; Amos & Kolter (2017), OptNet;
+  Agrawal et al. (2019), differentiable convex optimization layers.
+- Ledoit & Wolf (2004, 2020), linear and analytical nonlinear covariance shrinkage.
+- López de Prado (2016), HRP; Raffinot (2018), HERC; Black & Litterman (1992).
+- Romano, Patterson & Candès (2019), conformalized quantile regression.
+- Full metadata and verification status: `reports/source_log.md`.
+
+## Tests
+
+`pytest` covers the convex constraints, differentiable-layer gradient and CVXPY agreement,
+point-in-time feature/covariance invariance to future prices, finite-sample conformal
+coverage, covariance PSD, baseline identities, and metric identities.

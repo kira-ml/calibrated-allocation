@@ -135,6 +135,44 @@ portfolio constraints, or decision rule.
 code change. If independent verification finds this amendment was informed by test data,
 the run is invalid.
 
+## Pre-registration amendment A2 — DFL early stopping, chunked BPTT, and pre-test bug fixes
+
+**When:** 2026-12-17, after the second run was terminated during DFL training and after an
+independent static code review. No test-period metric has been read.
+
+**Trigger:** (a) DFL training was slow and memory grew because the full 132-month autograd
+graph was retained; (b) training loss degraded after roughly epoch 10; (c) the reviewer
+found a critical layer bug: the factor-projected ambiguity shape `L` was also used as the
+risk quadratic form in the differentiable layer, so DFL was trained with a rank-5 risk
+model while inference used the full covariance; (d) conformal order statistic was
+off-by-one and conservative; (e) cost/turnover was computed against the prior target
+weights rather than drifted pre-trade weights; (f) Black-Litterman perturbation
+double-transformed the view. All were corrected before the final run.
+
+**Amendments/corrections:**
+1. Layer now takes an independent full risk factor `R = Sigma^{1/2}` for
+   `(gamma/2)||R'w||^2` and ambiguity shape `L` only in `r||L'w||_2`. Training and
+   inference now solve the same risk problem.
+2. DFL training uses chunked gradient accumulation (24-month chunks, one-step detached
+   `w_prev`) to bound memory, and the same 24-month training-tail early stopping as MSE
+   (patience 8, max 25 epochs, refit on all 132 training months for the selected epoch
+   count). Adaptive pinball/scale input is detached from the forecast net so the pinball
+   term trains the scale head only.
+3. Turnover, cost, and turnover cap are evaluated against drifted pre-trade weights
+   `w_pre = w_{t-1}(1+r_t/100) / (1+w_{t-1}'r_t/100)` in training, backtest, oracle, and
+   diagnostics. This removes the free rebalancing cost previously given to 1/N.
+4. Conformal quantile is the exact `k`-th order statistic, `k=ceil((n+1)(1-alpha))`,
+   returning `+inf` if `k>n`. Calibration diagnostics are restricted to calibration months
+   or clearly labeled test diagnostics.
+5. Black-Litterman noise perturbation is applied to the raw view, then transformed once.
+6. Perturbation diagnostic: scale 0.2 x calibration RMSE, 10 draws per strategy (secondary
+   diagnostic; local-scale post-hoc sensitivity may be reported separately).
+7. Dispersion standardization uses ddof=0 consistently (NumPy and Torch).
+
+**Record:** All changes were made before reading any test metric from the final run.
+Commit history records the diff. No hypothesis, split, calibration protocol, or decision
+rule was changed.
+
 ## Known limitations registered up front
 
 1. **Survivorship bias.** The universe is chosen from names with complete 2002–2026

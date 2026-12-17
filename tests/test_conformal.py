@@ -24,8 +24,14 @@ def _synthetic(T=400, N=8, seed=0):
 def test_conformal_quantile_finite_sample_level():
     scores = np.arange(1, 101, dtype=float)
     q = conformal_quantile(scores, 0.1)
-    # ceil((101)*0.9)/100 = 0.91 -> 91st percentile with 'higher' = 92
-    assert q == 92.0
+    # k = ceil(101*0.9) = 91 -> the 91st smallest score, exactly 91.
+    assert q == 91.0
+
+
+def test_conformal_quantile_returns_inf_when_k_exceeds_n():
+    scores = np.array([1.0, 2.0, 3.0, 4.0])
+    # k = ceil(5*0.98) = 5 > 4
+    assert np.isinf(conformal_quantile(scores, 0.02))
 
 
 def test_fixed_radius_calibration_achieves_nominal_coverage():

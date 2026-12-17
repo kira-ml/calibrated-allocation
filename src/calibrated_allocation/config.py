@@ -150,12 +150,14 @@ class ModelConfig:
     mse_val_months: int = 24
     mse_patience: int = 60
     dfl_epochs: int = 25
+    dfl_patience: int = 8
+    dfl_chunk_months: int = 24
     dfl_lr: float = 5e-4
     dfl_weight_decay: float = 1e-4
     pinball_weight: float = 0.05
     coverage_alpha: float = 0.10
     ambiguity_factors: int = 5  # systematic-factor ambiguity set (partial ambiguity)
-    batch_months: int = 0  # 0 = full chronological batch per epoch
+    batch_months: int = 0  # deprecated; chunking is controlled by dfl_chunk_months
 
 
 @dataclass(frozen=True)
@@ -163,6 +165,6 @@ class ExperimentConfig:
     portfolio: PortfolioConfig = field(default_factory=PortfolioConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     n_bootstrap: int = 30
-    n_perturb: int = 20
-    perturbation_scale: float = 0.5  # fraction of one-sigma forecast error per asset
+    n_perturb: int = 10
+    perturbation_scale: float = 0.2  # fraction of one-sigma forecast error per asset
     seed: int = 20261217
