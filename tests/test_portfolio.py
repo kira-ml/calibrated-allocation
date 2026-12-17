@@ -1,7 +1,7 @@
 import numpy as np
 
 from calibrated_allocation.config import PortfolioConfig
-from calibrated_allocation.covariance import matrix_sqrt, projected_ambiguity_shape
+from calibrated_allocation.covariance import ambiguity_factor, matrix_sqrt, projected_ambiguity_shape
 from calibrated_allocation.portfolio import (
     drift_weights,
     equal_weight,
@@ -94,23 +94,19 @@ def test_differentiable_layer_matches_cvxpy_and_has_gradients():
     cfg = PortfolioConfig(gamma=0.2)
     R = matrix_sqrt(cov)
     L, _ = projected_ambiguity_shape(cov, 4)
-    layer = portfolio_layer(cfg, len(mu))
+    B = ambiguity_factor(cov, 4)
+    layer = portfolio_layer(cfg, len(mu), robust=True, k=4)
+    qp_layer = portfolio_layer(cfg, len(mu), robust=False)
     mu_t = torch.tensor(mu, dtype=torch.float32).unsqueeze(0).requires_grad_(True)
     R_t = torch.tensor(R, dtype=torch.float32).unsqueeze(0)
-    L_t = torch.tensor(L, dtype=torch.float32).unsqueeze(0)
+    B_t = torch.tensor(B, dtype=torch.float32).unsqueeze(0)
     wp_t = torch.tensor(w_prev, dtype=torch.float32).unsqueeze(0)
     r_t = torch.tensor([3.0], dtype=torch.float32, requires_grad=True)
-    w_layer = layer(mu_t, R_t, L_t, wp_t, r_t)[0][0]
+    w_layer = layer(mu_t, R_t, B_t, wp_t, r_t)[0][0]
     w_cvx = solve_mvo(mu, cov, w_prev, cfg, robust_radius=3.0, L=L)
     assert np.allclose(w_layer.detach().numpy(), w_cvx, atol=2e-3)
-    # Deterministic (radius 0) must also match, with full risk and factor-shape SOC.
-    w_det_layer = layer(
-        mu_t,
-        R_t,
-        L_t,
-        wp_t,
-        torch.tensor([0.0], dtype=torch.float32),
-    )[0][0]
+    # Deterministic QP layer must match the no-robust CVXPY problem.
+    w_det_layer = qp_layer(mu_t, R_t, wp_t)[0][0]
     w_det_cvx = solve_mvo(mu, cov, w_prev, cfg)
     assert np.allclose(w_det_layer.detach().numpy(), w_det_cvx, atol=2e-3)
     loss = (w_layer * torch.linspace(0.5, 1.5, len(mu))).sum()
@@ -128,9 +124,8 @@ def test_layer_gradient_matches_finite_difference_at_interior_optimum():
     mu = np.array([1.00, 0.95, 0.90, 0.85, 0.80])
     cov = np.diag([1.0, 1.1, 0.9, 1.2, 1.0])
     R = matrix_sqrt(cov)
-    L = matrix_sqrt(cov)
     w_prev = equal_weight(n)
-    layer = portfolio_layer(cfg, n)
+    layer = portfolio_layer(cfg, n, robust=False)
     v = np.array([0.3, -0.2, 0.5, 0.1, -0.4])
 
     def f(mu_np):
@@ -141,9 +136,7 @@ def test_layer_gradient_matches_finite_difference_at_interior_optimum():
     w = layer(
         mu_t.unsqueeze(0),
         torch.tensor(R, dtype=torch.float32).unsqueeze(0),
-        torch.tensor(L, dtype=torch.float32).unsqueeze(0),
         torch.tensor(w_prev, dtype=torch.float32).unsqueeze(0),
-        torch.tensor([0.0], dtype=torch.float32),
     )[0][0]
     (w @ torch.tensor(v, dtype=torch.float32)).backward()
     grad_auto = mu_t.grad.detach().numpy()
@@ -163,12 +156,12 @@ def test_layer_zero_radius_is_feasible():
     mu, cov, w_prev, _ = _problem()
     cfg = PortfolioConfig()
     R = matrix_sqrt(cov)
-    L, _ = projected_ambiguity_shape(cov, 4)
-    layer = portfolio_layer(cfg, len(mu))
+    B = ambiguity_factor(cov, 4)
+    layer = portfolio_layer(cfg, len(mu), robust=True, k=4)
     out = layer(
         torch.tensor(mu, dtype=torch.float32).unsqueeze(0),
         torch.tensor(R, dtype=torch.float32).unsqueeze(0),
-        torch.tensor(L, dtype=torch.float32).unsqueeze(0),
+        torch.tensor(B, dtype=torch.float32).unsqueeze(0),
         torch.tensor(w_prev, dtype=torch.float32).unsqueeze(0),
         torch.tensor([0.0], dtype=torch.float32),
     )[0]

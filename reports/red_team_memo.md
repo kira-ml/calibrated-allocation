@@ -43,19 +43,40 @@
 
 ## Severe tests and checks
 
-- [x] Point-in-time invariance test: future prices multiplied by 5 do not change
-  features, state, or covariance at the cut date; only targets change.
-- [x] Split isolation: train/calibration/test indices checked; state standardization on
-  train only; no test fitting.
-- [x] Layer vs CVXPY forward agreement and finite-difference gradient check.
-- [x] Conformal synthetic coverage test and test-set coverage by year/regime.
+- [x] Point-in-time invariance test: heterogeneous random future price multipliers do
+  not change features, state, covariance, monthly history, or rf at the cut date; only
+  future targets change.
+- [x] Split isolation: train/calibration/test indices checked (132/36/94, disjoint);
+  state standardization on train only; no test fitting.
+- [x] Layer vs CVXPY forward agreement with **separate** full risk factor R and factor
+  ambiguity shape L; deterministic and robust cases; finite-difference gradient check.
+- [x] Conformal exact order-statistic test and test-set coverage by year/regime.
 - [x] Explicit full-dimensional robust baseline to test collapse.
-- [x] Early-stopping amendment for the MSE baseline.
-- [ ] Independent verifier run of tests and reproduction.
+- [x] Early-stopping amendments A1 (MSE) and A2 (DFL) using the 2014–2015 training tail.
+- [x] Drift-adjusted pre-trade weights for turnover/cost; 1/N now pays real rebalancing
+  cost.
+- [x] Static code review completed; critical layer risk/ambiguity bug was found and
+  fixed before test inspection.
+- [ ] Independent verifier run of tests and artifact consistency.
 - [ ] Independent red-team review of the claim and artifact consistency.
 - [ ] Overfit-MSE diagnostic with shrinkage curve (exploratory).
 - [ ] Controlled synthetic optimizer's-curse diagnostic (assumption-calibrated).
-- [ ] Sensitivity check: exclude 2020–2021 or cap variation (if feasible).
+- [ ] Sensitivity check: exclude 2020–2021 or cap variation (if feasible; subperiod
+  robustness only, cap variation not run).
+
+## Static review findings and resolutions (pre-test)
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| Layer used rank-5 ambiguity shape as risk quadratic form, so training/inference risk differed | High | Split into independent full risk factor `R` and ambiguity shape `L`; tests now compare layer vs CVXPY with mismatched R/L and deterministic case. |
+| Conformal quantile used numpy `higher`, selecting (k+1)-th instead of k-th order statistic | Medium | Exact `k`-th order statistic with `+inf` when k>n; tests updated. |
+| Turnover/cost used prior target weights, not drifted pre-trade weights; 1/N paid ~zero cost | Medium | Drifted pre-trade weights now used in training, backtest, oracle, and diagnostics. |
+| BL perturbation applied BL transform twice | Low–Medium | Perturb raw view then transform once. |
+| Adaptive pinball gradients flowed into point forecaster | Low–Medium | Detach point forecast and dispersion input in pinball/radius branch. |
+| Dispersion ddof mismatch (NumPy 0 vs Torch 1) | Low | Torch uses `unbiased=False`, matching NumPy. |
+| `solve_mvo` silently ignored missing L or negative radius | Low | Raises `ValueError`. |
+| JSON could emit NaN/Inf | Low | Sanitizer maps non-finite floats to null; strict `allow_nan=False`. |
+| Stale dry-run artifacts in commit | Low | Final run overwrites all artifacts; brief will cite final commit only. |
 
 ## Strongest counter-case
 

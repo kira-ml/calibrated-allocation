@@ -173,6 +173,27 @@ double-transformed the view. All were corrected before the final run.
 Commit history records the diff. No hypothesis, split, calibration protocol, or decision
 rule was changed.
 
+## Pre-registration amendment A3 — compute-budget and equivalent layer factorization
+
+**When:** 2026-12-17, before reading any test-period metric from the final run.
+
+**Trigger:** With the corrected two-matrix layer, a full DFL deterministic fit took 22
+minutes and adaptive training ran at ~60 s/epoch, risking timeout before artifacts were
+written. The risk and ambiguity problems were mathematically unchanged; only their
+parameterization and the training/search budget were adjusted.
+
+**Amendment:**
+1. The ambiguity shape enters the layer as a compact factor `B` of shape `k x N` with
+   `||B w||_2 = ||L'w||_2` (`k=5` for factor adaptive, `k=N` for full). Deterministic
+   DFL uses a QP-only layer with the same full risk `R`.
+2. DFL search budget: max 15 epochs, patience 4 (was max 25, patience 8), still with
+   training-tail early stopping and refit on all training months for the selected epoch.
+3. Bootstrap resamples 2000 (unchanged); Michaud resamples 20 (was 30); perturbation
+   diagnostic 5 draws (was 10), scale 0.2 x RMSE (unchanged).
+
+No hypothesis, data split, conformal protocol, portfolio constraint, or decision rule is
+changed.
+
 ## Known limitations registered up front
 
 1. **Survivorship bias.** The universe is chosen from names with complete 2002–2026

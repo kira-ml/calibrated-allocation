@@ -24,7 +24,7 @@ from calibrated_allocation.data import load_dataset, split_indices
 from calibrated_allocation.portfolio import equal_weight, solve_mvo
 
 
-def main(n_sim: int = 150) -> None:
+def main(n_sim: int = 100) -> None:
     expcfg = C.ExperimentConfig()
     pcfg = expcfg.portfolio
     data = load_dataset()
@@ -38,7 +38,7 @@ def main(n_sim: int = 150) -> None:
     Sigma_ret = (vecs * np.maximum(vals, 1e-8)) @ vecs.T
     w_eq = equal_weight(N)
     rng = np.random.default_rng(expcfg.seed + 4242)
-    lam_grid = np.array([0.0, 0.25, 0.5, 0.75, 1.0, 1.25])
+    lam_grid = np.array([0.0, 0.5, 0.75, 1.0, 1.25])
     rho_grid = [0.001, 0.005, 0.01, 0.025, 0.05]
 
     def utility(mu_true, w):

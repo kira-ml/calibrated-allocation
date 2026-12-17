@@ -31,5 +31,14 @@ https://github.com/kira-ml/calibrated-allocation (branch `main`). Commits so far
 `reports/research_contract.md`; source provenance in `reports/source_log.md`; AI decision
 record in `reports/ai_decision_record.md`; decisions in `DECISIONS.md`.
 
-**Next action:** Complete single pre-registered run, inspect results, write research brief,
-run controlled curse diagnostic, independent verification and red-team, push final commit.
+**Amendments (all before reading any test metric):**
+- A1: MSE early stopping on 2014–2015 training tail after observing in-sample overfitting
+  in the training log (epoch 1 selected; near-zero forecasts).
+- A2: Independent static review found layer used factor-truncated ambiguity shape as risk
+  quadratic form. Fixed with separate full risk factor R and ambiguity shape L. Also fixed
+  conformal order statistic, drift-adjusted pre-trade turnover/cost, BL perturbation, and
+  added chunked DFL training with training-tail early stopping (chunk 24 months, patience
+  8, max 25, refit best epoch). Perturbation diagnostic set to 0.2×RMSE, 10 draws.
+
+**Next action:** Complete final pre-registered run (started 20:03), inspect results, write
+brief, run exploratory diagnostics, independent verifier + red-team, push final commit.

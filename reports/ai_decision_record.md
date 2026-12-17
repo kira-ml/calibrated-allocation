@@ -23,6 +23,12 @@ turnover cap on the test set (rejected as leakage). A controlled synthetic optim
 diagnostic was added after the main run only as an assumption-calibrated supplement, not
 as a substitute for out-of-sample evidence.
 
+**Amendment A3 (before test inspection):** After the layer fix, DFL training was too slow
+for the command budget. Replaced the 50-d factor ambiguity SOC with an equivalent compact
+`k x N` factor `B` (k=5), added a QP-only deterministic DFL layer, and set DFL search to
+max 15 epochs/patience 4, Michaud 20 resamples, perturbation 5 draws. No test metric was
+read. See `reports/research_contract.md` A3.
+
 **Amendment A2 (before test inspection):** The second run was terminated during DFL
 training after memory growth/slowdown and after a static code review found the layer used
 the rank-5 ambiguity shape as its risk quadratic form. The layer was split into a full

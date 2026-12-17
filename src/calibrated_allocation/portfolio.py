@@ -127,24 +127,21 @@ def _build_layer(
     max_weight: float,
     min_weight: float,
     cap: float,
+    robust: bool,
+    k: int,
 ):
     w = cp.Variable(n)
     b = cp.Variable(n, nonneg=True)
     s = cp.Variable(n, nonneg=True)
-    t = cp.Variable()
     mu = cp.Parameter(n)
     R = cp.Parameter((n, n))  # full risk factor, risk = 0.5*gamma*||R'w||^2
-    L = cp.Parameter((n, n))  # ambiguity shape, penalty = radius*||L'w||_2
     w_prev = cp.Parameter(n)
-    radius = cp.Parameter(nonneg=True)
     objective = (
         -cp.sum(cp.multiply(mu, w))
         + 0.5 * gamma * cp.sum_squares(R.T @ w)
-        + radius * t
         + cost_pct * (cp.sum(b) + cp.sum(s))
     )
     constraints = [
-        cp.SOC(t, L.T @ w),
         w - w_prev == b - s,
         cp.sum(w) == 1.0,
         w >= min_weight,
@@ -153,15 +150,28 @@ def _build_layer(
         b >= 0.0,
         s >= 0.0,
     ]
+    if robust:
+        t = cp.Variable()
+        B = cp.Parameter((k, n))  # compact factor: ||B w||_2 = ||L'w||_2
+        radius = cp.Parameter(nonneg=True)
+        constraints.append(cp.SOC(t, B @ w))
+        objective = objective + radius * t
+        params = [mu, R, B, w_prev, radius]
+        variables = [w, b, s, t]
+    else:
+        params = [mu, R, w_prev]
+        variables = [w, b, s]
     problem = cp.Problem(cp.Minimize(objective), constraints)
     if not problem.is_dpp():
         raise RuntimeError("Differentiable portfolio problem is not DPP")
-    return CvxpyLayer(
-        problem, parameters=[mu, R, L, w_prev, radius], variables=[w, b, s, t]
-    )
+    return CvxpyLayer(problem, parameters=params, variables=variables)
 
 
-def portfolio_layer(cfg: PortfolioConfig, n: int) -> CvxpyLayer:
+def portfolio_layer(
+    cfg: PortfolioConfig, n: int, robust: bool = True, k: int | None = None
+) -> CvxpyLayer:
+    if k is None:
+        k = n
     return _build_layer(
         n,
         float(cfg.gamma),
@@ -169,6 +179,8 @@ def portfolio_layer(cfg: PortfolioConfig, n: int) -> CvxpyLayer:
         float(cfg.max_weight),
         float(cfg.min_weight),
         float(cfg.turnover_cap),
+        bool(robust),
+        int(k),
     )
 
 
@@ -176,11 +188,21 @@ def forward_layer(
     layer: CvxpyLayer,
     mu: torch.Tensor,
     R: torch.Tensor,
-    L: torch.Tensor,
+    B: torch.Tensor,
     w_prev: torch.Tensor,
     radius: torch.Tensor,
 ) -> torch.Tensor:
-    out = layer(mu, R, L, w_prev, radius)
+    out = layer(mu, R, B, w_prev, radius)
+    return out[0]
+
+
+def forward_qp_layer(
+    layer: CvxpyLayer,
+    mu: torch.Tensor,
+    R: torch.Tensor,
+    w_prev: torch.Tensor,
+) -> torch.Tensor:
+    out = layer(mu, R, w_prev)
     return out[0]
 
 

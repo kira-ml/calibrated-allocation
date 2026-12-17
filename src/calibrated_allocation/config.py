@@ -116,7 +116,7 @@ CALIB_START = "2016-01-31"
 CALIB_END = "2018-12-31"
 TEST_START = "2019-01-31"
 TEST_END = "2026-10-31"  # last rebalance with a fully observed next-month return
-WARMUP_START = "2018-11-30"  # one rebalance before test to establish w_prev
+WARMUP_START = "2018-11-30"  # two pre-test rebalances establish drifted w_prev
 
 
 @dataclass(frozen=True)
@@ -149,8 +149,8 @@ class ModelConfig:
     mse_lr: float = 2e-3
     mse_val_months: int = 24
     mse_patience: int = 60
-    dfl_epochs: int = 25
-    dfl_patience: int = 8
+    dfl_epochs: int = 15
+    dfl_patience: int = 4
     dfl_chunk_months: int = 24
     dfl_lr: float = 5e-4
     dfl_weight_decay: float = 1e-4
@@ -164,7 +164,7 @@ class ModelConfig:
 class ExperimentConfig:
     portfolio: PortfolioConfig = field(default_factory=PortfolioConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
-    n_bootstrap: int = 30
-    n_perturb: int = 10
+    n_bootstrap: int = 20
+    n_perturb: int = 5
     perturbation_scale: float = 0.2  # fraction of one-sigma forecast error per asset
     seed: int = 20261217

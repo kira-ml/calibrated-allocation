@@ -30,6 +30,7 @@ from .conformal import (
     projected_scores,
 )
 from .covariance import (
+    ambiguity_factor,
     matrix_inv_sqrt,
     matrix_sqrt,
     projected_ambiguity_shape,
@@ -137,17 +138,23 @@ def prepare_projections(data: dict, n_factors: int) -> dict:
     A_factor = np.zeros_like(cov)
     L_full = np.zeros_like(cov)
     A_full = np.zeros_like(cov)
+    B_factor = np.zeros((T, int(n_factors), N))
+    B_full = np.zeros_like(cov)
     for t in range(T):
         Lf, P = projected_ambiguity_shape(cov[t], n_factors)
         L_factor[t] = Lf
         A_factor[t] = P @ matrix_inv_sqrt(cov[t])
         L_full[t] = matrix_sqrt(cov[t])
         A_full[t] = matrix_inv_sqrt(cov[t])
+        B_factor[t] = ambiguity_factor(cov[t], n_factors)
+        B_full[t] = ambiguity_factor(cov[t], None)
     return {
         "L_factor": L_factor,
         "A_factor": A_factor,
         "L_full": L_full,
         "A_full": A_full,
+        "B_factor": B_factor,
+        "B_full": B_full,
     }
 
 
@@ -161,8 +168,8 @@ def train_models(
     cov_tr = data["cov_lw"][tr]
     state_z = data["state_z"]
     state_z_tr = state_z[tr]
-    R_tr = proj["L_full"][tr]
-    L_tr = proj["L_factor"][tr]
+    R_tr = proj["B_full"][tr]
+    B_tr = proj["B_factor"][tr]
     A_tr = proj["A_factor"][tr]
 
     if verbose:
@@ -193,7 +200,7 @@ def train_models(
         ret_tr,
         cov_tr,
         R_tr,
-        L_tr,
+        None,
         A_tr,
         pcfg,
         mcfg,
@@ -220,7 +227,7 @@ def train_models(
         ret_tr,
         cov_tr,
         R_tr,
-        L_tr,
+        B_tr,
         A_tr,
         pcfg,
         mcfg,

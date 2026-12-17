@@ -115,6 +115,22 @@ def projected_ambiguity_shape(
     return L, P
 
 
+def ambiguity_factor(Sigma: np.ndarray, n_factors: int | None) -> np.ndarray:
+    """Compact factor B of shape (k, N) with ||B w||_2 = ||L^T w||_2.
+
+    B = diag(sqrt(lambda_k)) V_k^T for the top-k eigenvectors of Sigma. For
+    n_factors=None, k=N and B = Sigma^{1/2}.
+    """
+    Sigma = 0.5 * (Sigma + Sigma.T)
+    vals, vecs = np.linalg.eigh(Sigma)
+    vals = np.maximum(vals, 1e-10)
+    order = np.argsort(vals)[::-1]
+    vals, vecs = vals[order], vecs[:, order]
+    N = Sigma.shape[0]
+    k = N if (n_factors is None or n_factors >= N) else int(n_factors)
+    return np.sqrt(vals[:k])[:, None] * vecs[:, :k].T
+
+
 def projected_mahalanobis(
     x: np.ndarray, Sigma: np.ndarray, n_factors: int | None
 ) -> float:

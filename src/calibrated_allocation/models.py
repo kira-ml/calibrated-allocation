@@ -12,7 +12,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .config import ModelConfig, PortfolioConfig
-from .portfolio import equal_weight, forward_layer, portfolio_layer
+from .portfolio import equal_weight, forward_layer, forward_qp_layer, portfolio_layer
 
 
 class ForecastNet(nn.Module):
@@ -178,7 +178,7 @@ def _dfl_sequence_loss(
     rs: torch.Tensor,
     covs: torch.Tensor,
     Rs: torch.Tensor,
-    Ls: torch.Tensor,
+    Bs: torch.Tensor | None,
     As: torch.Tensor,
     pcfg: PortfolioConfig,
     mcfg: ModelConfig,
@@ -212,7 +212,12 @@ def _dfl_sequence_loss(
                 radius = scale_net(z_aug)
             else:
                 radius = torch.zeros((1,), dtype=torch.float32)
-            w = forward_layer(layer, mu, Rs[t : t + 1], Ls[t : t + 1], w_prev, radius)
+            if adaptive:
+                w = forward_layer(
+                    layer, mu, Rs[t : t + 1], Bs[t : t + 1], w_prev, radius
+                )
+            else:
+                w = forward_qp_layer(layer, mu, Rs[t : t + 1], w_prev)
             turn = torch.abs(w - w_prev).sum(dim=1)
             risk = (
                 0.5 * pcfg.gamma * torch.einsum("bi,bij,bj->b", w, covs[t : t + 1], w)
@@ -250,7 +255,7 @@ def train_dfl(
     ret_next_train: np.ndarray,
     cov_train: np.ndarray,
     R_train: np.ndarray,
-    L_train: np.ndarray,
+    B_train: np.ndarray | None,
     A_train: np.ndarray,
     pcfg: PortfolioConfig,
     mcfg: ModelConfig,
@@ -264,7 +269,12 @@ def train_dfl(
     training months. Calibration and test data are never touched.
     """
     label = "DFL-adaptive" if adaptive else "DFL-det"
-    layer = portfolio_layer(pcfg, X_train.shape[1])
+    layer = portfolio_layer(
+        pcfg,
+        X_train.shape[1],
+        robust=adaptive,
+        k=mcfg.ambiguity_factors if adaptive else None,
+    )
     N = target_train.shape[1]
     T = len(X_train)
     val_months = mcfg.mse_val_months
@@ -279,7 +289,7 @@ def train_dfl(
             torch.tensor(ret_next_train[lo:hi], dtype=torch.float32),
             torch.tensor(cov_train[lo:hi], dtype=torch.float32),
             torch.tensor(R_train[lo:hi], dtype=torch.float32),
-            torch.tensor(L_train[lo:hi], dtype=torch.float32),
+            torch.tensor(B_train[lo:hi], dtype=torch.float32) if adaptive else None,
             torch.tensor(A_train[lo:hi], dtype=torch.float32),
         )
 
@@ -303,7 +313,7 @@ def train_dfl(
         return model, scale_net, opt, params
 
     def run_epoch(model, scale_net, opt, params, tensors, backward):
-        xs, zs, ys, rs, covs, Rs, Ls, As = tensors
+        xs, zs, ys, rs, covs, Rs, Bs, As = tensors
         model.train()
         if scale_net is not None:
             scale_net.train()
@@ -318,7 +328,7 @@ def train_dfl(
             rs,
             covs,
             Rs,
-            Ls,
+            Bs,
             As,
             pcfg,
             mcfg,

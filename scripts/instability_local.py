@@ -26,7 +26,7 @@ from calibrated_allocation.models import (
 from calibrated_allocation.portfolio import equal_weight, one_way_turnover, solve_mvo
 
 
-def main(n_draws: int = 10) -> None:
+def main(n_draws: int = 5) -> None:
     expcfg = C.ExperimentConfig()
     pcfg, mcfg = expcfg.portfolio, expcfg.model
     data = load_dataset()
@@ -81,7 +81,7 @@ def main(n_draws: int = 10) -> None:
         "meta": {
             "n_draws": n_draws,
             "label": "post-hoc local instability diagnostic; no retraining",
-            "scales": [0.1, 0.25],
+            "scales": [0.1],
             "rmse_calibration_pct": rmse,
         },
         "by_strategy": {},
@@ -90,7 +90,7 @@ def main(n_draws: int = 10) -> None:
         w_all = weights[f"w_{s}"]
         prev_all = weights[f"prev_{s}"]
         out["by_strategy"][s] = {}
-        for scale in (0.1, 0.25):
+        for scale in (0.1,):
             rng = np.random.default_rng(
                 expcfg.seed + 777 + 100 * strategies.index(s) + int(scale * 100)
             )

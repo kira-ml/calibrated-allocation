@@ -44,7 +44,7 @@ past daily returns ──► Ledoit–Wolf Σ_t ──► factor projection P_k 
   baselines are projected onto the constraints.
 - **Baselines:** 1/N; minimum variance with Ledoit–Wolf linear, Ledoit–Wolf analytical
   nonlinear, and RMT/Marchenko–Pastur-cleaned covariance; HRP; HERC; Black–Litterman;
-  Michaud resampling; plug-in MVO; fixed robust MVO with full and factor conformal sets.
+  Michaud resampling (20 draws); plug-in MVO; fixed robust MVO with full and factor conformal sets.
 
 ## Data and splits
 
@@ -54,8 +54,8 @@ past daily returns ──► Ledoit–Wolf Σ_t ──► factor projection P_k 
   comparisons assume the bias is a common shock.
 - **Target:** next-month cross-sectionally demeaned total return, percent.
 - **Splits:** train 2005-01 to 2015-12 (132 months); conformal calibration 2016-01 to
-  2018-12 (36 months); test 2019-01 to 2026-10 (94 months). One pre-test warm-up month
-  establishes `w_prev`.
+  2018-12 (36 months); test 2019-01 to 2026-10 (94 months). Two pre-test warm-up months
+  (2018-11 and 2018-12) establish drifted pre-trade weights `w_prev`.
 
 ## Reproduce
 
