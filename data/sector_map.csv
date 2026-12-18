@@ -1,0 +1,51 @@
+ticker,sector
+AAPL,Technology
+ABT,Health Care
+ADBE,Technology
+AMD,Technology
+AMGN,Health Care
+AMZN,Consumer Discretionary
+AXP,Financials
+BA,Industrials
+BAC,Financials
+C,Financials
+CAT,Industrials
+CMCSA,Communication Services
+COP,Energy
+COST,Consumer Staples
+CSCO,Technology
+CVX,Energy
+DIS,Communication Services
+GE,Industrials
+GILD,Health Care
+GS,Financials
+HAL,Energy
+HD,Consumer Discretionary
+IBM,Technology
+INTC,Technology
+JNJ,Health Care
+JPM,Financials
+KO,Consumer Staples
+LOW,Consumer Discretionary
+MDT,Health Care
+MMM,Industrials
+MRK,Health Care
+MS,Financials
+MSFT,Technology
+NEM,Materials
+NVDA,Technology
+ORCL,Technology
+PEP,Consumer Staples
+PFE,Health Care
+PG,Consumer Staples
+QCOM,Technology
+RTX,Industrials
+SBUX,Consumer Discretionary
+SLB,Energy
+TXN,Technology
+UNH,Health Care
+UPS,Industrials
+VZ,Communication Services
+WFC,Financials
+WMT,Consumer Staples
+XOM,Energy

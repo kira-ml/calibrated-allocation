@@ -108,11 +108,13 @@ def subperiod_table(
     return out
 
 
-def seed_summary(perf_long: pd.DataFrame) -> pd.DataFrame:
-    """Aggregate per-seed metrics to mean/std/min/max by strategy."""
-    required = {"strategy", "seed", "sharpe"}
+def seed_summary(
+    perf_long: pd.DataFrame, group_cols: tuple[str, ...] = ("strategy",)
+) -> pd.DataFrame:
+    """Aggregate per-seed metrics to mean/std/min/max by strategy (and optional groups)."""
+    required = {"strategy", "seed", "sharpe", *group_cols}
     if not required.issubset(perf_long.columns):
-        raise ValueError("perf_long must contain strategy, seed, sharpe columns")
+        raise ValueError("perf_long must contain strategy, seed, sharpe, and group columns")
     metric_cols = [
         c
         for c in (
@@ -127,7 +129,7 @@ def seed_summary(perf_long: pd.DataFrame) -> pd.DataFrame:
         )
         if c in perf_long.columns
     ]
-    grouped = perf_long.groupby("strategy", sort=False)
+    grouped = perf_long.groupby(list(group_cols), sort=False)
     pieces = []
     for metric in metric_cols:
         agg = (

@@ -103,6 +103,114 @@ CANDIDATES = [
     "WMB",
 ]
 
+# Static GICS-like sector labels for the candidate pool. Sector membership is a
+# coarse, fixed classification used for concentration caps and diagnostics; it is
+# not a point-in-time GICS history and is disclosed as such.
+SECTOR_BY_TICKER = {
+    # Information Technology
+    "AAPL": "Technology",
+    "MSFT": "Technology",
+    "NVDA": "Technology",
+    "ADBE": "Technology",
+    "AMD": "Technology",
+    "INTC": "Technology",
+    "CSCO": "Technology",
+    "ORCL": "Technology",
+    "IBM": "Technology",
+    "QCOM": "Technology",
+    "TXN": "Technology",
+    "CRM": "Technology",
+    # Communication Services
+    "GOOGL": "Communication Services",
+    "DIS": "Communication Services",
+    "CMCSA": "Communication Services",
+    "VZ": "Communication Services",
+    "T": "Communication Services",
+    "NFLX": "Communication Services",
+    # Consumer Discretionary
+    "AMZN": "Consumer Discretionary",
+    "HD": "Consumer Discretionary",
+    "LOW": "Consumer Discretionary",
+    "SBUX": "Consumer Discretionary",
+    "NKE": "Consumer Discretionary",
+    "MCD": "Consumer Discretionary",
+    # Consumer Staples
+    "PG": "Consumer Staples",
+    "KO": "Consumer Staples",
+    "PEP": "Consumer Staples",
+    "WMT": "Consumer Staples",
+    "COST": "Consumer Staples",
+    # Financials
+    "JPM": "Financials",
+    "BAC": "Financials",
+    "WFC": "Financials",
+    "C": "Financials",
+    "GS": "Financials",
+    "MS": "Financials",
+    "BLK": "Financials",
+    "AXP": "Financials",
+    "USB": "Financials",
+    "PNC": "Financials",
+    "SCHW": "Financials",
+    "SPGI": "Financials",
+    "AON": "Financials",
+    "CB": "Financials",
+    "MET": "Financials",
+    "PRU": "Financials",
+    "V": "Financials",
+    "MA": "Financials",
+    # Health Care
+    "JNJ": "Health Care",
+    "UNH": "Health Care",
+    "ABT": "Health Care",
+    "TMO": "Health Care",
+    "MRK": "Health Care",
+    "PFE": "Health Care",
+    "AMGN": "Health Care",
+    "GILD": "Health Care",
+    "MDT": "Health Care",
+    # Industrials
+    "HON": "Industrials",
+    "UPS": "Industrials",
+    "CAT": "Industrials",
+    "DE": "Industrials",
+    "BA": "Industrials",
+    "GE": "Industrials",
+    "LMT": "Industrials",
+    "RTX": "Industrials",
+    "MMM": "Industrials",
+    # Energy
+    "XOM": "Energy",
+    "CVX": "Energy",
+    "COP": "Energy",
+    "EOG": "Energy",
+    "SLB": "Energy",
+    "HAL": "Energy",
+    "OXY": "Energy",
+    "VLO": "Energy",
+    "MPC": "Energy",
+    "PSX": "Energy",
+    "KMI": "Energy",
+    "WMB": "Energy",
+    # Utilities
+    "DUK": "Utilities",
+    "SO": "Utilities",
+    "NEE": "Utilities",
+    "D": "Utilities",
+    "AEP": "Utilities",
+    # Real Estate
+    "O": "Real Estate",
+    "SPG": "Real Estate",
+    "PLD": "Real Estate",
+    # Materials
+    "LIN": "Materials",
+    "SHW": "Materials",
+    "ECL": "Materials",
+    "APD": "Materials",
+    "NEM": "Materials",
+    "FCX": "Materials",
+}
+
 DATA_START = "2002-01-01"
 DATA_END = "2026-12-01"  # exclusive; month-end panel ends 2026-11-30
 UNIVERSE_SELECT_START = "2003-01-01"

@@ -280,6 +280,72 @@ def build_feature_arrays(
     }
 
 
+def compute_adv_usd(
+    prices: pd.DataFrame, volume: pd.DataFrame, dates, universe: list[str]
+) -> np.ndarray:
+    """Trailing 63-trading-day median dollar volume (point-in-time).
+
+    For each rebalance date t, the window ends at the last trading day <= t.
+    Dollar volume uses the same adjusted prices and reported volume as the feature
+    panel; it is a liquidity proxy, not exchange consolidated tape ADV.
+    """
+    P = prices[universe].astype(float)
+    V = volume[universe].astype(float)
+    dv = (P * V).replace(0.0, np.nan)
+    idx = prices.index
+    rows: list[np.ndarray] = []
+    for t in pd.DatetimeIndex(dates):
+        pos = int(idx.searchsorted(pd.Timestamp(t), side="right") - 1)
+        if pos < 0:
+            raise ValueError(f"rebalance date {t} precedes price history")
+        row = dv.iloc[max(0, pos - 62) : pos + 1].median().to_numpy(dtype=float)
+        if not np.isfinite(row).all() or (row <= 0).any():
+            raise ValueError(f"non-finite or non-positive ADV at {t}")
+        rows.append(row)
+    return np.asarray(rows, dtype=float)
+
+
+def build_adv_table(force: bool = False) -> dict:
+    """Build and cache the liquidity/ADV table aligned to the frozen panel."""
+    processed = C.DATA_PROCESSED
+    path = processed / "adv_usd.npz"
+    panel = load_dataset()
+    if path.exists() and not force:
+        return load_adv_usd(panel)
+    prices, volume, _ = load_raw()
+    adv = compute_adv_usd(prices, volume, panel["dates"], panel["universe"])
+    np.savez_compressed(
+        path,
+        dates=np.asarray(pd.DatetimeIndex(panel["dates"])),
+        universe=np.asarray(panel["universe"]),
+        adv_usd=adv,
+    )
+    return load_adv_usd(panel)
+
+
+def load_adv_usd(panel: dict | None = None) -> np.ndarray:
+    """Load and validate the cached ADV table against the frozen panel."""
+    panel = load_dataset() if panel is None else panel
+    path = C.DATA_PROCESSED / "adv_usd.npz"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"missing {path}; rebuild it with calibrated_allocation.data.build_adv_table()"
+        )
+    z = np.load(path, allow_pickle=True)
+    dates = pd.DatetimeIndex(z["dates"])
+    universe = [str(x) for x in z["universe"].tolist()]
+    adv = np.asarray(z["adv_usd"], dtype=float)
+    if not dates.equals(pd.DatetimeIndex(panel["dates"])):
+        raise ValueError("adv_usd dates do not match frozen panel dates")
+    if universe != list(panel["universe"]):
+        raise ValueError("adv_usd universe does not match frozen panel universe")
+    if adv.shape != (len(dates), len(universe)):
+        raise ValueError("adv_usd has unexpected shape")
+    if not np.isfinite(adv).all() or (adv <= 0).any():
+        raise ValueError("adv_usd must be finite and strictly positive")
+    return adv
+
+
 def build_dataset(force_download: bool = False) -> dict:
     """Build and cache the complete point-in-time panel."""
     download_raw(force=force_download)
@@ -324,6 +390,7 @@ def build_dataset(force_download: bool = False) -> dict:
     (C.DATA_PROCESSED / "panel_meta.json").write_text(
         json.dumps(meta, indent=2), encoding="utf-8"
     )
+    build_adv_table(force=True)
     return data
 
 

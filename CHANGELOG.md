@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.4.0 — Financial-implementation development release
+
+### Added
+
+- **Sector-concentration layer:** static GICS-like sector map read from
+  `data/sector_map.csv` (checked against `config.SECTOR_BY_TICKER`), one-hot exposure
+  matrix, and a 25% cap enforced post-trade at each rebalance with a 14 percentage-point/
+  month aggregate over-cap phase-in (`implementation.py`). Minimum compliance turnover
+  (2 x reduction = 28%) stays inside the existing 0.30 L1 turnover cap; infeasible
+  cap/budget designs fail early. Pre-trade drift exposure is reported separately because
+  the cap is not pathwise intra-month.
+- **Feasibility diagnostic:** lower-bound minimum L1 turnover to satisfy a 25% sector cap
+  for every saved v3 strategy (`min_sector_compliance_turnover`), documenting why a hard
+  cap is incompatible with the 0.30 turnover cap in 8.5-56% of months for concentrated
+  policies.
+- **Liquidity and market-impact proxy:** separate point-in-time trailing 63-trading-day
+  median-dollar-volume table (`data/processed/adv_usd.npz`, leaving `panel.npz`
+  byte-identical) with alignment validation; convex quadratic temporary-impact proxy
+  `0.5 * eta * sigma_i * (AUM/ADV_i) * dw_i^2` with uncalibrated `eta=0.10`, eta
+  sensitivity grid `{0.1, 0.5, 1.0, 2.5}` (`impact_sensitivity*.csv`), and fixed-policy
+  capacity curves across 0.1-10bn USD (`implementation.py`).
+- **Constraint-aware overlay:** QP that tracks saved v3 targets (quadratic tracking weight
+  100, raised from 10 after a disclosed single-seed smoke diagnostic) while pricing 10 bps
+  linear cost and temporary impact under box, turnover, and phase-in sector constraints
+  (`solve_constrained_overlay`), with post-solve feasibility validation via the solver
+  hierarchy. It is a new combined policy, not pure projection; attribution is discussed
+  in the report and summary.
+- **v4 profile (`--profile v4`, default):** verifies the saved v3 manifest before use,
+  runs 20 strategies x 3 seeds, writes `artifacts/v4/` with overlay weights, seed and
+  seed-averaged performance, post/pre-trade sector exposure, capacity curves, impact
+  sensitivity, paired moving-block bootstrap contrasts with descriptive Holm adjustment,
+  automatic report, environment, and 15-output SHA-256 manifest. `reporting_v4.py`
+  generates the report; CLI `validate` checks the ADV table, v4 schema, and accepts
+  `overlay_weights.npz`.
+- **Tests:** impact unit/formula checks, phase-in feasibility, real 9-sector >14 pp breach
+  handling, overlay constraint checks, config infeasibility rejection, ADV alignment, v4
+  artifact recomputation of returns/Sharpes/drift, schema, and updated CLI/version checks
+  (45 tests).
+
+### Changed
+
+- Default CLI and `scripts/run_all.py` profile is `v4`; `scripts/run_all.py` supports
+  per-profile default outputs and validates v4 artifacts.
+- `data.py` builds/loads the separate ADV table; `build_dataset()` rebuilds both panel
+  and ADV; `diagnostics.seed_summary` accepts grouping columns.
+- Version `0.4.0`; CI runs Ubuntu/Windows tests plus quick v3 and v4 smoke runs.
+
+### Preserved
+
+- v1 confirmatory artifacts and the REJECT adoption verdict remain controlling. v2/v3
+  development artifacts and `data/processed/panel.npz` are byte-identical/unmodified.
+  v4 is exploratory on the same frozen 2019-2026 test path and is not fresh confirmation.
+
 ## 0.3.0 — Research-grade development release
 
 ### Added

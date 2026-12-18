@@ -16,6 +16,7 @@ from .validation import (
     DataValidationError,
     strict_json_load,
     validate_panel,
+    validate_result_artifacts,
     verify_manifest,
 )
 
@@ -42,6 +43,13 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     try:
         data = load_dataset()
         checks["panel"] = validate_panel(data)
+        try:
+            from .data import load_adv_usd
+
+            adv = load_adv_usd(data)
+            checks["liquidity"] = {"adv_table": "valid", "shape": list(adv.shape)}
+        except (FileNotFoundError, ValueError) as exc:
+            raise DataValidationError(str(exc)) from exc
         if args.artifacts:
             out = Path(args.artifacts)
             if not out.is_absolute():
@@ -56,7 +64,14 @@ def _cmd_validate(args: argparse.Namespace) -> int:
             )
             if perf_path is None:
                 raise DataValidationError(f"missing performance table in {out}")
-            paths = [out / "results.json", perf_path, out / "weights.npz"]
+            weight_candidates = [out / "weights.npz", out / "overlay_weights.npz"]
+            weight_path = next((p for p in weight_candidates if p.exists()), None)
+            if weight_path is None:
+                raise DataValidationError(
+                    f"missing weights file in {out}: expected one of "
+                    f"{[p.name for p in weight_candidates]} "
+                )
+            paths = [out / "results.json", perf_path, weight_path]
             missing = [str(p) for p in paths if not p.exists()]
             if missing:
                 raise DataValidationError(f"missing artifacts: {missing}")
@@ -66,8 +81,12 @@ def _cmd_validate(args: argparse.Namespace) -> int:
                 strict_json_load(manifest)
                 manifest_check = verify_manifest(out)
                 if not manifest_check["ok"]:
-                    raise DataValidationError(f"manifest hash verification failed: {manifest_check}")
-            strict_json_load(out / "results.json")
+                    raise DataValidationError(
+                        f"manifest hash verification failed: {manifest_check}"
+                    )
+            results_obj = strict_json_load(out / "results.json")
+            if results_obj.get("meta", {}).get("profile") == "v4-implementation-overlay":
+                checks["schema"] = validate_result_artifacts(out)
             checks["artifacts"] = {
                 "dir": str(out),
                 "present": [p.name for p in paths],
@@ -107,24 +126,47 @@ def _cmd_run(args: argparse.Namespace) -> int:
         out = args.output or "artifacts/v2"
         results = run_v2_experiment(
             output_dir=out,
-            v2cfg=V2Config(seeds=seeds, quick=bool(args.quick), n_boot=80 if args.quick else 2000),
+            v2cfg=V2Config(
+                seeds=seeds, quick=bool(args.quick), n_boot=80 if args.quick else 2000
+            ),
             expcfg=expcfg,
             verbose=not args.quiet,
         )
-        print(f"v2 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months")
+        print(
+            f"v2 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months"
+        )
         print(f"Report: {Path(out) / 'report.md'}")
         return 0
 
-    from .v3 import V3Config, run_v3_experiment
+    if args.profile == "v3":
+        from .v3 import V3Config, run_v3_experiment
 
-    out = args.output or "artifacts/v3"
-    results = run_v3_experiment(
+        out = args.output or "artifacts/v3"
+        results = run_v3_experiment(
+            output_dir=out,
+            v3cfg=V3Config(
+                seeds=seeds, quick=bool(args.quick), n_boot=80 if args.quick else 2000
+            ),
+            expcfg=expcfg,
+            verbose=not args.quiet,
+        )
+        print(
+            f"v3 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months"
+        )
+        print(f"Report: {Path(out) / 'report.md'}")
+        return 0
+
+    from .v4 import V4Config, run_v4_experiment
+
+    out = args.output or "artifacts/v4"
+    results = run_v4_experiment(
         output_dir=out,
-        v3cfg=V3Config(seeds=seeds, quick=bool(args.quick), n_boot=80 if args.quick else 2000),
-        expcfg=expcfg,
+        v4cfg=V4Config(seeds=seeds, quick=bool(args.quick)),
         verbose=not args.quiet,
     )
-    print(f"v3 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months")
+    print(
+        f"v4 complete: {len(results['meta']['seeds'])} seeds, {results['meta']['n_test_months']} test months"
+    )
     print(f"Report: {Path(out) / 'report.md'}")
     return 0
 
@@ -152,12 +194,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.set_defaults(func=_cmd_validate)
 
     p_run = sub.add_parser("run", help="Run the pipeline")
-    p_run.add_argument("--profile", choices=["v1", "v2", "v3"], default="v3")
+    p_run.add_argument("--profile", choices=["v1", "v2", "v3", "v4"], default="v4")
     p_run.add_argument(
-        "--output", default=None, help="Output directory (v3 default artifacts/v3)"
+        "--output", default=None, help="Output directory (v4 default artifacts/v4)"
     )
     p_run.add_argument(
-        "--seeds", type=int, default=3, help="number of model seeds for v2/v3 (default 3)"
+        "--seeds",
+        type=int,
+        default=3,
+        help="number of seeds (v2/v3 model seeds or v4 subset of saved v3 seeds)",
     )
     p_run.add_argument(
         "--quick",

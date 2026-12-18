@@ -1,5 +1,49 @@
 # Worklog
 
+## 2026-12-18 — Session 5: v0.4 financial-implementation overlay
+
+**Goal:** advance the platform beyond v0.3 with the missing financial-implementation layer
+(hard sector-concentration caps, liquidity/ADV capacity curves, convex temporary impact,
+constraint-aware overlay of verified v3 policies) while preserving v1/v2/v3 evidence and
+keeping all new work explicitly exploratory on the same 2019–2026 path.
+
+**Design fixed before the full run (`reports/v4_development_protocol.md`):**
+- Saved v3 manifest verified before loading `results.json`/`weights.npz`; test grid matched
+  to frozen split (2 warm-up months + 94 test months).
+- Static coarse GICS-like sector map (`data/sector_map.csv`); 25% core sector cap with
+  14 pp/month aggregate over-cap reduction so minimum compliance turnover ≤0.28 < 0.30 L1
+  turnover cap; infeasible cap/budget designs rejected up front.
+- ADV stored separately in `data/processed/adv_usd.npz` (trailing 63-day median
+  adjusted-close × reported-volume proxy; `panel.npz` stays byte-identical).
+- Quadratic temporary impact `0.5*eta*sigma_i*(AUM/ADV_i)*dw_i^2`, `eta=0.10`, reference
+  `$1bn`, AUM grid `$0.1–10bn`; overlay QP tracking weight 100 (raised from 10 after
+  single-seed smoke showed weak fidelity; disclosed in protocol), 10 bps cost, box,
+  0.30 L1 turnover, phase-in sector bounds; solver hierarchy + post-solve feasibility.
+- 20 strategies × 3 seeds, paired moving-block bootstrap (2000 resamples, block 6),
+  Holm within each 20-strategy contrast family; 44 tests; CI quick v3/v4 smoke.
+
+**Full 3-seed v4 run (exit 0, 242.7 s, 94 test months, 5,760 overlay solves):**
+- Manifest 13/13 outputs verified; overlay turnover violations 0 (max L1 0.300000001);
+  test-month sector breach frequency 0; phase/cap bound binds in 82.3% of test
+  strategy-months (95–100% for concentrated policies).
+- Base v3 policies breach 25% in mean 83.3% of test months; lower-bound compliance L1
+  >0.30 in 10–56% of months for concentrated strategies → motivates phase-in.
+- Overlay vs impact-priced base ΔSharpe +0.007 to +0.100 (median +0.086); all 20 positive
+  pointwise but zero Holm-significant (raw p<0.05 only HRP 0.013 / BL 0.047 / plug-in
+  0.049; Holm 0.260–0.893). 1/N remains top overlay Sharpe 0.874, just above Michaud 0.872;
+  DFL adaptive ~0.693. v1 REJECT stays controlling; sector-cap gain is path-specific.
+- Impact at $1bn small (max drag 0.13%/yr base, 0.10% overlay); at $10bn up to 1.28%/yr;
+  ridge-factor base Sharpe 0.627→0.555 from $1bn→$10bn (overlay 0.681→0.624); 1/N 0.865→0.865.
+- Docs/artifacts: `artifacts/v4/` (report, results, 13-output manifest, tables, overlay
+  weights), `reports/v4_development_protocol.md`, `reports/v4_development_summary.md`,
+  README/CHANGELOG/CITATION/pyproject v0.4.0; panel.npz unchanged.
+- Tests: 44 passed; CLI validate passed for v4; final quick v4 smoke passed.
+
+**Next:** incorporate independent verifier/red-team findings, update verification/red-team
+records and WORKLOG, commit/push/tag/release v0.4.0. No fresh confirmatory claim; next
+confirmatory step requires a fresh universe/holdout with point-in-time GICS/tape data and
+constrained retraining.
+
 ## 2026-12-18 — Session 4: Research-grade v0.3 upgrade
 
 **Goal:** deepen mathematical/statistical rigor and quant-finance reliability beyond v0.2

@@ -117,7 +117,7 @@ def validate_panel(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def validate_result_artifacts(output_dir: Path) -> dict[str, Any]:
-    """Validate the required result files in an artifact directory."""
+    """Validate the required result files for a v1/v2/v3 or v4 artifact directory."""
     output_dir = Path(output_dir)
     checks: list[str] = []
     results_path = output_dir / "results.json"
@@ -127,16 +127,58 @@ def validate_result_artifacts(output_dir: Path) -> dict[str, Any]:
     )
     checks.append("results.json strict JSON")
     _require(
+        "meta" in results and isinstance(results["meta"], dict),
+        "results.json has no meta section",
+    )
+    profile = str(results["meta"].get("profile", ""))
+    if profile == "v4-implementation-overlay":
+        for key in (
+            "config",
+            "summary",
+            "performance_seed_averaged",
+            "sector_exposure",
+            "overlay_delta",
+        ):
+            _require(key in results, f"v4 results.json missing section: {key}")
+        _require(
+            results["meta"].get("v3_manifest_verified") is True,
+            "v4 results must record a verified v3 manifest",
+        )
+        _require(
+            int(results["summary"].get("overlay_turnover_cap_violations", -1)) == 0,
+            "v4 results record overlay turnover cap violations",
+        )
+        checks.append("v4 results.json schema")
+        for name in (
+            "performance_seed_averaged.csv",
+            "overlay_weights.npz",
+            "sector_exposure.csv",
+            "overlay_delta.csv",
+            "capacity_summary.csv",
+            "impact_sensitivity.csv",
+        ):
+            _require((output_dir / name).exists(), f"missing {output_dir / name}")
+            checks.append(f"{name} exists")
+        z = np.load(output_dir / "overlay_weights.npz", allow_pickle=True)
+        _require(
+            "test_positions" in z.files, "overlay_weights.npz missing test_positions"
+        )
+        checks.append("overlay_weights.npz readable")
+        return {
+            "output_dir": str(output_dir),
+            "profile": profile,
+            "checks": checks,
+            "n_strategies": len(results["meta"].get("strategies", [])),
+        }
+
+    _require(
         "performance" in results and isinstance(results["performance"], dict),
         "results.json has no performance map",
     )
-    _require("meta" in results, "results.json has no meta section")
     checks.append("results.json schema")
-
     perf_path = output_dir / "performance.csv"
     _require(perf_path.exists(), f"missing {perf_path}")
     checks.append("performance.csv exists")
-
     weights_path = output_dir / "weights.npz"
     if weights_path.exists():
         z = np.load(weights_path, allow_pickle=True)
@@ -144,6 +186,7 @@ def validate_result_artifacts(output_dir: Path) -> dict[str, Any]:
         checks.append("weights.npz readable")
     return {
         "output_dir": str(output_dir),
+        "profile": profile,
         "checks": checks,
         "n_strategies": len(results["performance"]),
     }

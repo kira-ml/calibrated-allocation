@@ -18,13 +18,24 @@ for _var in (
 from calibrated_allocation import config as C  # noqa: E402
 from calibrated_allocation.validation import validate_panel  # noqa: E402
 
+DEFAULT_OUTPUT = {
+    "v1": "artifacts",
+    "v2": "artifacts/v2",
+    "v3": "artifacts/v3",
+    "v4": "artifacts/v4",
+}
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Run the flagship calibrated-allocation workflow"
     )
-    parser.add_argument("--profile", choices=["v1", "v2", "v3"], default="v3")
-    parser.add_argument("--output", default="artifacts/v3")
+    parser.add_argument("--profile", choices=["v1", "v2", "v3", "v4"], default="v4")
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Output directory (defaults: v2 artifacts/v2, v3 artifacts/v3, v4 artifacts/v4)",
+    )
     parser.add_argument("--seeds", type=int, default=3)
     parser.add_argument(
         "--quick", action="store_true", help="Fast smoke run; not for research claims"
@@ -32,7 +43,7 @@ def main() -> int:
     parser.add_argument(
         "--refresh-data",
         action="store_true",
-        help="Re-download Yahoo data and rebuild panel first",
+        help="Re-download Yahoo data and rebuild panel/liquidity tables first",
     )
     parser.add_argument("--skip-tests", action="store_true")
     args = parser.parse_args()
@@ -45,11 +56,17 @@ def main() -> int:
         )
         build_dataset(force_download=True)
 
-    from calibrated_allocation.data import load_dataset
+    from calibrated_allocation.data import load_dataset, load_adv_usd
 
     validate_panel(load_dataset())
-    print("Panel validation passed.", flush=True)
+    try:
+        load_adv_usd(load_dataset())
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Liquidity table validation failed: {exc}", flush=True)
+        return 1
+    print("Panel and liquidity table validation passed.", flush=True)
 
+    out = args.output or DEFAULT_OUTPUT[args.profile]
     cmd = [
         sys.executable,
         "-m",
@@ -58,16 +75,16 @@ def main() -> int:
         "--profile",
         args.profile,
     ]
-    if args.profile in ("v2", "v3"):
-        cmd += ["--output", args.output, "--seeds", str(args.seeds)]
+    if args.profile in ("v2", "v3", "v4"):
+        cmd += ["--output", out, "--seeds", str(args.seeds)]
     if args.quick:
         cmd.append("--quick")
     rc = subprocess.run(cmd, cwd=C.ROOT).returncode
     if rc != 0:
         return rc
 
-    out = C.ROOT / args.output if not os.path.isabs(args.output) else args.output
-    if args.profile in ("v2", "v3"):
+    out_path = C.ROOT / out if not os.path.isabs(out) else os.path.abspath(out)
+    if args.profile in ("v2", "v3", "v4"):
         rc = subprocess.run(
             [
                 sys.executable,
@@ -75,7 +92,7 @@ def main() -> int:
                 "calibrated_allocation",
                 "validate",
                 "--artifacts",
-                str(out),
+                str(out_path),
             ],
             cwd=C.ROOT,
         ).returncode

@@ -7,8 +7,8 @@ authors:
 repository-code: "https://github.com/kira-ml/calibrated-allocation"
 url: "https://github.com/kira-ml/calibrated-allocation"
 license: MIT
-version: "0.3.0"
-date-released: "2026-12-17"
+version: "0.4.0"
+date-released: "2026-12-18"
 keywords:
   - decision-focused learning
   - differentiable optimization
@@ -21,8 +21,7 @@ abstract: >-
   A CPU-reproducible research platform for evaluating decision-focused portfolio
   allocation through a differentiable convex optimization layer with conformal
   ambiguity sets. Includes a pre-registered 94-month negative-result-first study,
-  preserved v1/v2 evidence sets, and a v0.3 research-grade development profile
-  with statistical factor covariance, weighted and online-adaptive conformal
-  calibration, probabilistic and deflated Sharpe inference, solver hardening,
-  multi-seed replication, cost sensitivity, Holm-adjusted contrasts, SHA-256
+  preserved v1/v2/v3 evidence sets, and a v0.4 financial-implementation development
+  profile with phased sector-concentration limits, liquidity/ADV capacity curves,
+  quadratic temporary market impact, constrained portfolio overlays, SHA-256
   manifests, automatic reporting, CLI, and CI.
