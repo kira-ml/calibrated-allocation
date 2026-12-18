@@ -561,7 +561,7 @@ under a 25% phase-in sector cap, 0.30 L1 turnover cap, 0–10% position box, 10 
 and quadratic temporary impact at $1bn reference AUM. It writes `artifacts/v4/report.md`,
 overlay/performance/sector/capacity/impact-sensitivity tables, `overlay_weights.npz`, a
 15-output SHA-256 manifest, and strict `results.json` with bootstrap/Holm contrasts
-(~4-8 min on CPU; 445.7 s in the release run).
+(~4-8 min on CPU; 453.1 s in the release run).
 v1/confirmatory, v2, and v3 artifacts are never overwritten.
 
 **What v3 runs:** everything in v2 plus statistical factor covariance and factor-risk

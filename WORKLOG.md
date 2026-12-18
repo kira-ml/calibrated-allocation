@@ -32,7 +32,7 @@ weight was smoke-chosen; (2) cap is post-trade rebalance-only and pre-trade drif
 (5) bootstrap captions/percentile p-values/deterministic cost contrast; (6) tests/dead
 validator gaps. Edits and new diagnostics were added; protocol addendum recorded.
 
-**Final 3-seed v4 run on clean source commit `34b2b70` (exit 0, 445.7 s, 5,760 solves,
+**Final 3-seed v4 run on clean source commit `f67a509` (exit 0, 453.1 s, 5,760 solves,
 generated off-tree so v4 manifest records `git.dirty=false`; 15 outputs, 7 inputs):**
 - Manifest 15/15 verified; overlay turnover violations 0 (max L1 0.300000001); post-trade
   test sector breach frequency 0; phase/cap bound binds in 82.3% of test strategy-months
@@ -54,6 +54,12 @@ generated off-tree so v4 manifest records `git.dirty=false`; 15 outputs, 7 input
   pretrade/sector diagnostics, tables, overlay weights), protocol + addendum, updated
   summary; README/CHANGELOG/CITATION/pyproject v0.4.0; `panel.npz` unchanged.
 - Tests: 45 passed; CLI validate passed (ADV, schema, manifest) for v4; final quick smoke ok.
+
+**Follow-up fixes:** a red-team follow-up caught a latent missing `from pathlib import Path`
+import in `load_sector_map` (default calls worked because `Path` was not evaluated for
+`path=None`, but explicit path arguments would fail). Fixed in `f67a509` with an explicit-path
+regression assertion; `subprocess` import removed; "28% of the 0.30 cap" wording corrected
+to "0.28 inside the 0.30 cap"; artifacts rerun on clean `f67a509`.
 
 **Next:** final independent verification record and commit/push/tag/release v0.4.0. No fresh
 confirmatory claim; next confirmatory step requires a fresh universe/holdout with point-in-

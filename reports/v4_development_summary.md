@@ -4,10 +4,10 @@
 v3 policies and the same frozen 50-stock panel and 2019–2026 test path used by v1–v3. It
 is **not** a fresh confirmatory holdout; the v1 confirmatory verdict (**REJECT adoption of
 adaptive conformal DFL**) remains controlling. **Seeds:** 20261217, 20261218, 20261219.
-**Test months:** 94 (2019-01 to 2026-10). **Runtime:** 445.7 s on CPU.
+**Test months:** 94 (2019-01 to 2026-10). **Runtime:** 453.1 s on CPU.
 **Artifacts:** `artifacts/v4/` (`report.md`, `results.json`, `manifest.json`, 15 hashed
 outputs). **Protocol:** `reports/v4_development_protocol.md`.
-**Run provenance:** generated off-tree from source commit `34b2b70` on a clean working tree
+**Run provenance:** generated off-tree from source commit `f67a509` on a clean working tree
 (v4 manifest records `git.dirty=false`, 15 outputs and 7 input hashes); the artifacts were
 then copied into `artifacts/v4/`.
 

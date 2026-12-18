@@ -194,7 +194,7 @@ leak, no unit mismatch, and no constraint violation, but issued six findings and
    `data/sector_map.csv` via `load_sector_map` and asserts equality with
    `config.SECTOR_BY_TICKER` for the universe; manifest inputs include it; results meta
    records git state; final artifacts were regenerated off-tree on committed source
-   `34b2b70` with `git.dirty=false`, 15 outputs and 7 input hashes, then copied into
+   `f67a509` with `git.dirty=false`, 15 outputs and 7 input hashes, then copied into
    `artifacts/v4/`.
 5. **Bootstrap p-values, deterministic cost contrast, and table caption (medium).**
    **Applied:** report caption now distinguishes the Sharpe of the seed-averaged monthly
@@ -209,6 +209,13 @@ leak, no unit mismatch, and no constraint violation, but issued six findings and
    `validate_result_artifacts` for v4 and called it from CLI validate, fixed the synthetic
    sector-capacity comment, and changed turnover violation reporting to a count; 45 tests
    pass.
+
+**Post-edit follow-up:** a follow-up audit found a latent missing `from pathlib import Path`
+import in `load_sector_map` (default calls worked because `Path` was not evaluated for
+`path=None`, but explicit path arguments would raise `NameError`) and minor wording issues.
+The import was fixed in `f67a509` with an explicit-path regression assertion, the "28% of
+the 0.30 cap" wording was corrected to "0.28 inside the 0.30 cap", the unused `subprocess`
+import was removed, and artifacts were regenerated off-tree on clean `f67a509`.
 
 **Residual limitations after edits:** no pure-projection or cap-disabled decomposition was
 run, so the sector-cap vs damped-tracking attribution remains unidentified; eta and ADV are

@@ -48,3 +48,41 @@ HEAD at verification time; artifacts written by the final run after that commit)
 - Did not independently audit data provenance beyond the repository tests.
 
 **Overall: PASS** on all requested verification checks.
+
+---
+
+## v0.4 Implementation Overlay Verification (2026-12-18)
+
+**Verifier:** independent verifier subagent (read/run-only; no source changes), with a
+second red-team audit and a final re-verification after fixes. **Final target:** artifacts
+generated off-tree on clean source commit `f67a509f9a0ee2a6edb64587cfeb3f425a7447bb`
+(`git.dirty=false`) and copied into `artifacts/v4/`; working tree docs were updated after
+generation without changing artifact hashes.
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | PASS, **45 tests**; only `nonlinshrink` deprecation warning |
+| `validate --artifacts artifacts/v4` and `artifacts/v3` | PASS for both; v4 schema helper runs; 15/15 final v4 outputs and 13/13 v3 outputs match independent SHA-256 recomputation; strict JSON (reject NaN/Infinity) passes for results/environment/manifest |
+| v4 schema/meta | `profile=v4-implementation-overlay`, 3 seeds (`20261217-20261219`), 20 strategies, 94 test months, runtime 453.076 s, `v3_manifest_verified=true` (13 outputs), `meta.git.dirty=false`, `git_commit=f67a509...`; 6 `input_sha256` entries match; 7 manifest inputs match including `data/sector_map.csv` |
+| Sector map / latent bug fix | v4 loads `data/sector_map.csv` via `load_sector_map` and asserts equality to `config.SECTOR_BY_TICKER` for the universe; explicit-path regression assertion passes after adding missing `from pathlib import Path` in commit `f67a509` |
+| Overlay weights (60 arrays, 96x50) | zero constraint violations: max `abs(sum-1)=1.0e-11`; min weight `-1.79e-11`; max weight `0.1000000000136`; max L1 turnover `0.3000000010388` vs 0.30 cap (excess 1.04e-9); post-trade test sector max `0.2500000001204`; pre-trade drift mean breach frequency `0.547517730`, max sector `0.308238995` |
+| Independent Sharpe/return recomputation | final artifacts: 1/N overlay `0.874374825`, Michaud `0.871560452`, plug-in MVO `0.691179089`, DFL adaptive `0.693098144`, DFL ACI `0.692926795`; all 60 strategy x variant rows match (Sharpe max abs diff 0; other metrics <=3.6e-15); monthly net/gross/turnover/impact identity max errors <=1.8e-15 |
+| Overlay deltas / Holm | `overlay_vs_base_impact` Delta Sharpe +0.007080 to +0.100129; minimum Holm p=0.2600; zero Holm p<0.05. Deterministic `base_impact_vs_base_linear` rows retain mechanical p=0 in CSV and are labeled accounting, not inferential |
+| Impact sensitivity | Independent recompute matches `impact_sensitivity.csv`: eta=1 base max drag 1.2756% at $1bn and 12.7563% at $10bn; overlay 1.0181% / 10.1805% |
+| Panel / ADV / sector map | `panel.npz` byte-identical to HEAD blob; ADV 262x50 finite/positive and equals raw trailing 63-day median recomputation (max relative diff 0.0); sector map matches config for all 50 tickers |
+| Report consistency | all 11 Markdown tables matched CSVs/JSON with 0 mismatches (feasibility, performance, detail, post-trade/pre-trade sector, bootstrap, impact grid, two ridge-factor sensitivity tables, two capacity tables); wording corrected to "0.28, inside the 0.30 cap" |
+| Orchestrator/CI | `scripts/run_all.py` defaults v4 with per-profile outputs; CLI default v4; quick v4 smoke/validate passes and validates the 15-output manifest |
+
+**Audit trail and residual caveats:** the first full run (242.7 s, 13 outputs) was audited
+and superseded after the independent red-team required claim downgrades and diagnostics
+(pre-trade drift, eta sensitivity, attribution/tracking disclosure, honest bootstrap
+captions, sector CSV loading, validator/tests). A follow-up audit caught a latent missing
+`Path` import for explicit sector-map paths (default calls were unaffected); fixed in
+`f67a509` with a regression test and final clean rerun at 453.1 s. Residual limitations are
+disclosed in the report/summary/protocol addendum: no pure-projection/cap-disabled
+decomposition, post-trade rebalance-only cap, uncalibrated eta/ADV proxies, static sector
+labels, fixed-policy capacity curves, same survivorship-biased 2019-2026 path, no external
+replication of v4, and v1 **REJECT** remains controlling.
+
+**Overall: PASS** on all final v0.4 verification checks.
+
