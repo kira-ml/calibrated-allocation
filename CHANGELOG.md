@@ -8,7 +8,7 @@
   `data/sector_map.csv` (checked against `config.SECTOR_BY_TICKER`), one-hot exposure
   matrix, and a 25% cap enforced post-trade at each rebalance with a 14 percentage-point/
   month aggregate over-cap phase-in (`implementation.py`). Minimum compliance turnover
-  (2 x reduction = 28%) stays inside the existing 0.30 L1 turnover cap; infeasible
+  (2 x reduction <= 0.28) stays inside the existing 0.30 L1 turnover cap; infeasible
   cap/budget designs fail early. Pre-trade drift exposure is reported separately because
   the cap is not pathwise intra-month.
 - **Feasibility diagnostic:** lower-bound minimum L1 turnover to satisfy a 25% sector cap

@@ -3,46 +3,61 @@
 ## 2026-12-18 — Session 5: v0.4 financial-implementation overlay
 
 **Goal:** advance the platform beyond v0.3 with the missing financial-implementation layer
-(hard sector-concentration caps, liquidity/ADV capacity curves, convex temporary impact,
-constraint-aware overlay of verified v3 policies) while preserving v1/v2/v3 evidence and
-keeping all new work explicitly exploratory on the same 2019–2026 path.
+(post-trade sector-concentration caps, liquidity/ADV capacity curves, convex temporary
+impact proxy, constraint-aware overlay of verified v3 policies) while preserving v1/v2/v3
+evidence and keeping all new work explicitly exploratory on the same 2019?2026 path.
 
 **Design fixed before the full run (`reports/v4_development_protocol.md`):**
 - Saved v3 manifest verified before loading `results.json`/`weights.npz`; test grid matched
   to frozen split (2 warm-up months + 94 test months).
-- Static coarse GICS-like sector map (`data/sector_map.csv`); 25% core sector cap with
-  14 pp/month aggregate over-cap reduction so minimum compliance turnover ≤0.28 < 0.30 L1
-  turnover cap; infeasible cap/budget designs rejected up front.
+- Static coarse GICS-like sector map loaded from `data/sector_map.csv` and checked against
+  `config.SECTOR_BY_TICKER`; 25% cap enforced post-trade at each rebalance with 14 pp/month
+  aggregate over-cap phase-in so minimum compliance turnover <=0.28 < 0.30 L1 turnover cap;
+  infeasible cap/budget designs rejected up front.
 - ADV stored separately in `data/processed/adv_usd.npz` (trailing 63-day median
-  adjusted-close × reported-volume proxy; `panel.npz` stays byte-identical).
-- Quadratic temporary impact `0.5*eta*sigma_i*(AUM/ADV_i)*dw_i^2`, `eta=0.10`, reference
-  `$1bn`, AUM grid `$0.1–10bn`; overlay QP tracking weight 100 (raised from 10 after
-  single-seed smoke showed weak fidelity; disclosed in protocol), 10 bps cost, box,
-  0.30 L1 turnover, phase-in sector bounds; solver hierarchy + post-solve feasibility.
-- 20 strategies × 3 seeds, paired moving-block bootstrap (2000 resamples, block 6),
-  Holm within each 20-strategy contrast family; 44 tests; CI quick v3/v4 smoke.
+  adjusted-close x reported-volume proxy; `panel.npz` stays byte-identical).
+- Convex quadratic temporary-impact proxy `0.5*eta*sigma_i*(AUM/ADV_i)*dw_i^2`; `eta=0.10`
+  uncalibrated; reference `$1bn`, AUM grid `$0.1-10bn`, eta sensitivity grid
+  `{0.1,0.5,1.0,2.5}`; overlay QP tracking weight 100 (raised from 10 after single-seed
+  smoke showed weak fidelity; disclosed), 10 bps cost, box, 0.30 L1 turnover, phase-in
+  sector bounds; solver hierarchy + post-solve feasibility.
+- 20 strategies x 3 seeds, paired moving-block bootstrap (2000 resamples, block 6),
+  descriptive Holm within each 20-strategy contrast family; 45 tests; CI quick v3/v4 smoke.
 
-**Full 3-seed v4 run (exit 0, 242.7 s, 94 test months, 5,760 overlay solves):**
-- Manifest 13/13 outputs verified; overlay turnover violations 0 (max L1 0.300000001);
-  test-month sector breach frequency 0; phase/cap bound binds in 82.3% of test
-  strategy-months (95–100% for concentrated policies).
+**First full run (13 outputs) + independent audit:** completed 242.7 s; independent verifier
+PASS on first bundle. Red-team PASS WITH REQUIRED EDITS: (1) overlay is a combined new QP
+policy, not pure sector-cap effect (1/N and HERC change even without cap binding); tracking
+weight was smoke-chosen; (2) cap is post-trade rebalance-only and pre-trade drift can exceed
+25%; (3) eta=0.10 is uncalibrated and impact wording was conditional; (4) dirty provenance;
+(5) bootstrap captions/percentile p-values/deterministic cost contrast; (6) tests/dead
+validator gaps. Edits and new diagnostics were added; protocol addendum recorded.
+
+**Final 3-seed v4 run on clean source commit `34b2b70` (exit 0, 445.7 s, 5,760 solves,
+generated off-tree so v4 manifest records `git.dirty=false`; 15 outputs, 7 inputs):**
+- Manifest 15/15 verified; overlay turnover violations 0 (max L1 0.300000001); post-trade
+  test sector breach frequency 0; phase/cap bound binds in 82.3% of test strategy-months
+  (95-100% for concentrated policies). Pre-trade drift breaches 25% in mean 54.8% of test
+  strategy-months; max pre-trade sector 30.8% (Michaud); max excess 5.8 pp < 14 pp budget.
 - Base v3 policies breach 25% in mean 83.3% of test months; lower-bound compliance L1
-  >0.30 in 10–56% of months for concentrated strategies → motivates phase-in.
-- Overlay vs impact-priced base ΔSharpe +0.007 to +0.100 (median +0.086); all 20 positive
-  pointwise but zero Holm-significant (raw p<0.05 only HRP 0.013 / BL 0.047 / plug-in
-  0.049; Holm 0.260–0.893). 1/N remains top overlay Sharpe 0.874, just above Michaud 0.872;
-  DFL adaptive ~0.693. v1 REJECT stays controlling; sector-cap gain is path-specific.
-- Impact at $1bn small (max drag 0.13%/yr base, 0.10% overlay); at $10bn up to 1.28%/yr;
-  ridge-factor base Sharpe 0.627→0.555 from $1bn→$10bn (overlay 0.681→0.624); 1/N 0.865→0.865.
-- Docs/artifacts: `artifacts/v4/` (report, results, 13-output manifest, tables, overlay
-  weights), `reports/v4_development_protocol.md`, `reports/v4_development_summary.md`,
-  README/CHANGELOG/CITATION/pyproject v0.4.0; panel.npz unchanged.
-- Tests: 44 passed; CLI validate passed for v4; final quick v4 smoke passed.
+  >0.30 in 8.5-56% of months for concentrated strategies -> motivates phase-in.
+- Overlay vs impact-priced base Delta Sharpe +0.007 to +0.100 (median +0.086); all 20
+  positive pointwise but zero Holm-significant (raw p<0.05 only HRP 0.013 / BL 0.047 /
+  plug-in 0.049; Holm 0.260-0.893). 1/N remains top overlay Sharpe 0.874, just above
+  Michaud 0.872; DFL adaptive ~0.693. Attribution caveat: 1/N/HERC no cap binding yet
+  +0.009/+0.007 with 1/N turnover 0.028->0.015; combined sector+damped-tracking policy, no
+  decomposition run.
+- Impact conditional on eta=0.10: max drag 0.13%/yr base, 0.10% overlay at $1bn;
+  1.28%/1.02% at $10bn; ridge-factor base Sharpe 0.627->0.555 ($1bn->$10bn). At eta=1.0
+  drag 1.28%/1.02% at $1bn and 12.76%/10.18% at $10bn; ridge-factor base Sharpe -0.166 at
+  $10bn.
+- Docs/artifacts: `artifacts/v4/` (15-output manifest, report, results, impact sensitivity,
+  pretrade/sector diagnostics, tables, overlay weights), protocol + addendum, updated
+  summary; README/CHANGELOG/CITATION/pyproject v0.4.0; `panel.npz` unchanged.
+- Tests: 45 passed; CLI validate passed (ADV, schema, manifest) for v4; final quick smoke ok.
 
-**Next:** incorporate independent verifier/red-team findings, update verification/red-team
-records and WORKLOG, commit/push/tag/release v0.4.0. No fresh confirmatory claim; next
-confirmatory step requires a fresh universe/holdout with point-in-time GICS/tape data and
-constrained retraining.
+**Next:** final independent verification record and commit/push/tag/release v0.4.0. No fresh
+confirmatory claim; next confirmatory step requires a fresh universe/holdout with point-in-
+time GICS/tape data, calibrated impact, decomposition, and constrained retraining.
 
 ## 2026-12-18 — Session 4: Research-grade v0.3 upgrade
 

@@ -48,7 +48,7 @@ confirmatory verdict (**REJECT adoption of adaptive conformal DFL**).
    sector cap, aggregate over-cap exposure is reduced by at most 14 percentage points per
    month, allocated proportionally to each breaching sector's excess. Because the
    minimum L1 turnover needed to reduce aggregate sector excess by `d` is `2d`, the
-   design satisfies `2 * 0.14 = 0.28 <= 0.30` turnover cap. Bounds are time-varying and
+   design satisfies `2 * 0.14 = 0.28`, inside the 0.30 L1 turnover cap. Bounds are time-varying and
    always at least the 25% cap; a sector cap whose sector budgets cannot sum to one is
    rejected before running.
 5. **Overlay QP.** At each rebalance, choose weights `w` to minimize

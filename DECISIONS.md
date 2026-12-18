@@ -108,12 +108,12 @@ holdout remains required for new confirmatory claims.
 **Reversal:** pre-register fresh holdout with blocked/online conformal calibration and
 replicate before changing the v1 REJECT adoption decision.
 
-## D8 ? v0.4 financial-implementation overlay (2026-12-18)
+## D8 - v0.4 financial-implementation overlay (2026-12-18)
 
 **Decision:** add hard 25% sector-concentration caps (with a 14 percentage-point/month aggregate over-cap reduction phase-in that preserves the 30% L1 turnover cap), a separately stored trailing-ADV liquidity table, quadratic temporary market-impact pricing, fixed-policy capacity curves, and a tracking overlay of verified v3 policies as an exploratory v0.4 development profile. Preserve v1 confirmatory and v2/v3 development artifacts.
 
 **Alternatives:** document capacity qualitatively without code; force a hard sector cap inside the existing 0.30 turnover cap (infeasible in a material fraction of months for concentrated strategies); modify `panel.npz` to add ADV fields (rejected because it would change prior input hashes for no economic reason).
 
-**Consequence:** `data/processed/panel.npz` remains byte-identical; ADV lives in `data/processed/adv_usd.npz`. Sector labels are static coarse approximations, ADV is an adjusted-close times reported-volume proxy, impact is convex temporary quadratic, and capacity curves re-price fixed weights rather than re-optimizing at each AUM. Sector caps force material deviations from concentrated v3 targets, so overlay Sharpe differences reflect sector constraints plus implementation costs on one historical path. All v4 results are exploratory; the v1 REJECT adoption verdict remains controlling.
+**Consequence:** `data/processed/panel.npz` remains byte-identical; ADV lives in `data/processed/adv_usd.npz`. Sector labels are static coarse approximations, ADV is an adjusted-close times reported-volume proxy, impact is an uncalibrated convex quadratic temporary proxy (eta=0.10 with a sensitivity grid), the sector cap is enforced post-trade at rebalances (pre-trade drift can exceed it), and capacity curves re-price fixed weights rather than re-optimizing at each AUM. The overlay is a new combined QP policy (sector constraints plus cost/impact-aware damped tracking); even non-breaching 1/N and HERC change slightly, so overlay Sharpe differences are not identified as a pure sector-cap effect. All v4 results are exploratory; the v1 REJECT adoption verdict remains controlling.
 
 **Reversal:** a fresh point-in-time universe or post-2026 holdout with point-in-time sector classifications, consolidated tape liquidity, nonlinear/permanent impact and multi-day execution, and retraining under constraints would be required for a confirmatory implementation-capacity claim.

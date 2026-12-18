@@ -1,15 +1,18 @@
 """Financial implementation layer: sector limits, liquidity, and market impact.
 
-This module applies realistic implementation constraints and a quadratic
-temporary market-impact model (Almgren-Chriss style) to existing target
-portfolios. It does not retrain forecasts; it answers what happens when learned
-portfolios meet sector-concentration limits and liquidity/capacity limits.
+This module applies realistic implementation constraints and a convex
+quadratic temporary market-impact proxy (not the full Almgren-Chriss
+optimal-execution model) to existing target portfolios. It does not retrain
+forecasts; it answers what happens when learned portfolios meet
+sector-concentration limits and liquidity/capacity limits.
 
 All returns, volatilities, and costs are in monthly percent units. Weights are
 fractions of NAV. ADV is dollars per trading day.
 """
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 import pandas as pd

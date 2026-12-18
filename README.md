@@ -561,7 +561,7 @@ under a 25% phase-in sector cap, 0.30 L1 turnover cap, 0–10% position box, 10 
 and quadratic temporary impact at $1bn reference AUM. It writes `artifacts/v4/report.md`,
 overlay/performance/sector/capacity/impact-sensitivity tables, `overlay_weights.npz`, a
 15-output SHA-256 manifest, and strict `results.json` with bootstrap/Holm contrasts
-(~4 min on CPU).
+(~4-8 min on CPU; 445.7 s in the release run).
 v1/confirmatory, v2, and v3 artifacts are never overwritten.
 
 **What v3 runs:** everything in v2 plus statistical factor covariance and factor-risk
@@ -669,15 +669,15 @@ python scripts/download_data.py        # rebuilds data/raw/*, panel.npz, and adv
 | [`artifacts/v3/manifest.json`](artifacts/v3/manifest.json) | SHA-256 manifest over 13 v3 outputs, input hashes, environment, git state, runtime |
 | `artifacts/v3/performance_*.csv`, `multiple_testing.csv` | Per-seed/seed-averaged performance, summary stats, and PSR/DSR inference |
 | `artifacts/v3/bootstrap_holm.csv`, `cost_sensitivity.csv`, `subperiod_robustness.csv` | Multiplicity-adjusted and robustness tables |
-| `artifacts/v3/monthly_returns_*.csv`, `weights.npz` | v3 monthly returns and saved weights for all 20 strategies ? 3 seeds |
+| `artifacts/v3/monthly_returns_*.csv`, `weights.npz` | v3 monthly returns and saved weights for all 20 strategies x 3 seeds |
 | [`artifacts/v4/report.md`](artifacts/v4/report.md) | Auto-generated v0.4 implementation report (feasibility, performance, sector, bootstrap, capacity tables) |
 | [`artifacts/v4/results.json`](artifacts/v4/results.json) | v4 metadata, v3 input hashes, config, sector/delta summaries, strict JSON |
 | [`artifacts/v4/manifest.json`](artifacts/v4/manifest.json) | SHA-256 manifest over 15 v4 outputs, inputs (panel/ADV/v3/sector map), environment, git state |
 | [`artifacts/v4/performance_*.csv`, `overlay_delta.csv`](artifacts/v4/overlay_delta.csv) | Per-seed/seed-averaged/summary performance for base/impact/overlay; paired bootstrap and Holm contrasts |
 | `artifacts/v4/sector_exposure*.csv`, `capacity_curves.csv`, `capacity_summary.csv` | Post-trade/pre-trade sector concentration, feasibility diagnostics, and fixed-policy AUM capacity curves |
 | `artifacts/v4/impact_sensitivity*.csv` | Impact-parameter (eta) sensitivity of drag and Sharpe at reference/max AUM |
-| `artifacts/v4/overlay_weights.npz`, `monthly_returns_overlay.csv` | Overlay base/prev weights (3 seeds ? 20 strategies ? 96 months) and monthly net returns |
-| [`data/processed/adv_usd.npz`](data/processed/adv_usd.npz), [`data/sector_map.csv`](data/sector_map.csv) | Separately stored trailing-63-day median dollar volume (262 ? 50) and static sector labels |
+| `artifacts/v4/overlay_weights.npz`, `monthly_returns_overlay.csv` | Overlay base/prev weights (3 seeds x 20 strategies x 96 months) and monthly net returns |
+| [`data/processed/adv_usd.npz`](data/processed/adv_usd.npz), [`data/sector_map.csv`](data/sector_map.csv) | Separately stored trailing-63-day median dollar volume (262 x 50) and static sector labels |
 | `assets/architecture.svg`, `assets/headline_results.png` | README diagrams generated from the implementation and committed artifacts |
 
 **Expected checks for an independent rerun:** `artifacts/performance.csv` should contain

@@ -155,3 +155,66 @@ survivor-free replication.
   are dominated by irreducible forecast noise.
 - Overfit-MSE diagnostic behaves as the curse mechanism predicts: huge claimed gain, tiny
   realized gain, and no outperformance of 1/N.
+
+---
+
+## v0.4 Independent Red-Team Audit (2026-12-18)
+
+A second independent red-team audit targeted the v0.4 implementation overlay after the
+first full run. The audit checked mathematical correctness, look-ahead, impact units,
+statistical claims, provenance, tests, and report/README wording. It found no look-ahead
+leak, no unit mismatch, and no constraint violation, but issued six findings and returned
+**PASS WITH REQUIRED EDITS**. Edits applied before the final rerun:
+
+1. **Combined-policy attribution (high).** The overlay QP mixes sector caps with
+   cost/impact-aware damped tracking; 1/N and HERC change slightly despite no cap binding,
+   and tracking weight 100 was raised from 10 after a single-seed smoke check. **Applied:**
+   report/summary/README now call the overlay a new combined QP policy, disclose the
+   smoke-stage tracking choice, note that 1/N/HERC changes are tracking/cost effects, state
+   that attribution to sector caps alone is not identified, and register the absence of a
+   pure-projection/cap-disabled decomposition as a limitation. No causal cap-only claim is
+   made; release remains exploratory.
+2. **Post-trade-only cap vs pre-trade drift (high).** Compliance was only measured on
+   post-trade rebalance weights. **Applied:** pre-trade exposure (`prev @ G`) diagnostics
+   were added to `v4.py`, `sector_exposure.csv`, results, and the report; current numbers
+   are mean pre-trade breach frequency 0.548 and maximum pre-trade sector 0.308 (Michaud),
+   with the 5.8 pp maximum excess below the 14 pp phase budget. Report/summary/README now
+   describe a post-trade rebalance-date cap, not pathwise intra-month compliance, and note
+   that larger breaches would phase over multiple rebalances.
+3. **Uncalibrated eta / Almgren-Chriss wording (high).** `eta=0.10` is a free coefficient
+   and the 0.5 factor is a modeling convention, not a calibrated execution estimate.
+   **Applied:** removed the Almgren-Chriss equivalence wording; document eta as an
+   uncalibrated quadratic temporary-impact proxy; added `eta` sensitivity grid
+   `{0.1,0.5,1.0,2.5}` at $1bn and $10bn (`impact_sensitivity*.csv`, report table). At
+   eta=1.0 maximum drag is ~1.28%/yr at $1bn and ~12.76%/yr at $10bn (base), with
+   ridge-factor base Sharpe -0.166 at $10bn; capacity conclusions are now explicitly
+   parameter-dependent and fixed-policy.
+4. **Dirty provenance and decorative sector CSV (medium).** The first run was on a dirty
+   tree, and `sector_map.csv` was hashed but unread. **Applied:** `v4.py` now loads
+   `data/sector_map.csv` via `load_sector_map` and asserts equality with
+   `config.SECTOR_BY_TICKER` for the universe; manifest inputs include it; results meta
+   records git state; final artifacts were regenerated off-tree on committed source
+   `34b2b70` with `git.dirty=false`, 15 outputs and 7 input hashes, then copied into
+   `artifacts/v4/`.
+5. **Bootstrap p-values, deterministic cost contrast, and table caption (medium).**
+   **Applied:** report caption now distinguishes the Sharpe of the seed-averaged monthly
+   return series from the standard deviation of per-seed Sharpes; report bootstrap table
+   shows only overlay-vs-base-impact with explicit percentile-tail/not-null-centred and
+   correlated-strategy caveats; the deterministic base-impact-vs-linear contrast is noted
+   as accounting and excluded from the inferential table (kept in CSV). No formal p-value
+   claim is made.
+6. **Test/validator gaps (medium).** **Applied:** added a real 9-sector >14 pp breach test,
+   expanded artifact test to recompute overlay/base-linear returns and Sharpes from saved
+   weights and panel and verify drift identity, added pre-trade summary assertions, updated
+   `validate_result_artifacts` for v4 and called it from CLI validate, fixed the synthetic
+   sector-capacity comment, and changed turnover violation reporting to a count; 45 tests
+   pass.
+
+**Residual limitations after edits:** no pure-projection or cap-disabled decomposition was
+run, so the sector-cap vs damped-tracking attribution remains unidentified; eta and ADV are
+proxies, sector labels are static, capacity curves re-price fixed weights, and all results
+remain exploratory on the same survivorship-biased 2019-2026 path. These are disclosed in
+the report, summary, README, protocol addendum, and limitations. Release is justified as an
+exploratory implementation/engineering layer only; the v1 **REJECT** adoption decision is
+unchanged.
+

@@ -4,10 +4,12 @@
 v3 policies and the same frozen 50-stock panel and 2019–2026 test path used by v1–v3. It
 is **not** a fresh confirmatory holdout; the v1 confirmatory verdict (**REJECT adoption of
 adaptive conformal DFL**) remains controlling. **Seeds:** 20261217, 20261218, 20261219.
-**Test months:** 94 (2019-01 to 2026-10). **Runtime:** ~4 minutes on CPU (exact value in
-`results.json`). **Artifacts:** `artifacts/v4/` (`report.md`, `results.json`,
-`manifest.json`, 15 hashed outputs). **Protocol:**
-`reports/v4_development_protocol.md`.
+**Test months:** 94 (2019-01 to 2026-10). **Runtime:** 445.7 s on CPU.
+**Artifacts:** `artifacts/v4/` (`report.md`, `results.json`, `manifest.json`, 15 hashed
+outputs). **Protocol:** `reports/v4_development_protocol.md`.
+**Run provenance:** generated off-tree from source commit `34b2b70` on a clean working tree
+(v4 manifest records `git.dirty=false`, 15 outputs and 7 input hashes); the artifacts were
+then copied into `artifacts/v4/`.
 
 ## What v0.4 adds
 
@@ -15,8 +17,8 @@ adaptive conformal DFL**) remains controlling. **Seeds:** 20261217, 20261218, 20
   coarse GICS-like sector map read from `data/sector_map.csv` (checked against
   `config.SECTOR_BY_TICKER`), with a phase-in that reduces aggregate over-cap sector
   exposure by at most 14 percentage points per month. Because minimum L1 turnover to reduce
-  aggregate sector excess `d` is `2d`, compliance uses at most 0.28 of the 0.30 L1 turnover
-  budget. The cap is **not** a pathwise intra-month constraint: drift can push pre-trade
+  aggregate sector excess `d` is `2d`, compliance uses at most 0.28, inside the 0.30
+  L1 turnover cap. The cap is **not** a pathwise intra-month constraint: drift can push pre-trade
   exposure above 25% and it is corrected at the next rebalance; if a pre-trade breach
   exceeds 14 pp in aggregate, the phase-in can leave post-trade exposure above 25% for
   multiple rebalances by design.

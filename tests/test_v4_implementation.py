@@ -49,6 +49,7 @@ def test_sector_matrix_is_one_hot_and_complete():
     assert np.all((G == 0.0) | (G == 1.0))
     mapping = load_sector_map()
     assert mapping == {t: C.SECTOR_BY_TICKER[t] for t in data["universe"]}
+    assert load_sector_map(C.ROOT / "data" / "sector_map.csv") == mapping
     G2, names2 = sector_matrix(data["universe"], mapping)
     assert np.allclose(G, G2) and names == names2
     with pytest.raises(KeyError):
